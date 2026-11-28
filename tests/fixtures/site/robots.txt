@@ -1,0 +1,11 @@
+# fixture
+User-agent: *
+Disallow: /private
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: PerplexityBot
+Disallow: /products/
+
+Sitemap: {BASE}/sitemap.xml

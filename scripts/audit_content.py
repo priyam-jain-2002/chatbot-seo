@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-Content Audit Script for Chatbot SEO Optimization
+Single-page content diagnostics (heuristic).
 
-Analyzes content for chatbot-friendliness and provides recommendations.
+Scores are rough readability/structure heuristics, NOT ranking or citation
+predictions and NOT a release gate. Use scripts/site_audit.py and the gates in
+references/gates.md for decisions.
 """
 
 import sys
@@ -15,11 +17,7 @@ try:
     import requests
     from bs4 import BeautifulSoup
 except ImportError:
-    print("Installing required packages...")
-    import subprocess
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "--break-system-packages", "requests", "beautifulsoup4", "lxml"])
-    import requests
-    from bs4 import BeautifulSoup
+    sys.exit("Missing dependencies. Run: pip install -r requirements.txt")
 
 
 class ContentAuditor:
@@ -415,7 +413,7 @@ class ContentAuditor:
         
         if not self.fetch_content():
             print("Failed to fetch content")
-            return
+            return False
         
         # Run all checks
         score = 0
@@ -478,19 +476,15 @@ class ContentAuditor:
         return self.results
 
 
-def main():
-    if len(sys.argv) < 2:
-        print("Usage: python audit_content.py <url_or_file>")
-        print("\nExample:")
-        print("  python audit_content.py https://example.com/article")
-        print("  python audit_content.py content.html")
-        print("  python audit_content.py article.md")
-        sys.exit(1)
-    
-    source = sys.argv[1]
-    auditor = ContentAuditor(source)
-    auditor.audit()
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description="Single-page content diagnostics (heuristic, not a release gate).")
+    ap.add_argument("source", help="URL, .html, .md or .txt file")
+    a = ap.parse_args(argv)
+    auditor = ContentAuditor(a.source)
+    ok = auditor.audit()
+    return 0 if ok is not False else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

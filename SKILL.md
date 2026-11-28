@@ -51,7 +51,7 @@ Make a website **discoverable, retrievable, answerable, trusted, actionable and 
 
 ## Tools (`scripts/`)
 
-All scripts run on Python 3.9+ and need `pip install -r requirements.txt`. None of them install packages automatically. Run any of them with `--help` for options.
+All scripts run on Python 3.10+ and need `pip install -r requirements.txt`. None of them install packages automatically. Run any of them with `--help` for options.
 
 | Script | Purpose |
 |---|---|
