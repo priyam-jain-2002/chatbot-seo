@@ -6,7 +6,6 @@ This directory contains sample content files for testing the chatbot SEO optimiz
 
 - `good-example.html` - Well-optimized content example
 - `bad-example.html` - Poorly optimized content example
-- `sample-article.md` - Markdown article for testing
 
 ## Usage
 

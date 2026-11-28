@@ -1,0 +1,2 @@
+query_id,query,cluster,intent,stage,locale,volume_range,business_value,canonical_url,required_facts,missing_facts,status,next_action
+Q001,nitrile gloves bulk supplier pune,bulk-gloves-pune,transactional,purchase,en-IN,10-100,high,https://www.example.com/c/nitrile-gloves,"price per box; MOQ; Pune delivery time; GST","Pune lead time",gap,Add delivery table to category page

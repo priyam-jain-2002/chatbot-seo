@@ -1,6 +1,6 @@
 # Decision system and durable project files
 
-Keep project-specific records in the target project (not this public skill repository). Reuse existing conventions if present; otherwise use docs/discovery/.
+Keep project-specific records in the target project (not this public skill repository). Reuse existing conventions if present; otherwise use docs/discovery/. Starter files are in `templates/` (BUSINESS.md, ADR-template.md, QUERY-MAP.csv, GATE-REPORT.md, prompt-suite.csv).
 
 - DECISIONS.md: index of decisions and supersession links.
 - decisions/ADR-NNN.md: one meaningful tradeoff per record.

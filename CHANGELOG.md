@@ -7,8 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-29
+
 ### Added
-- Initial release planning
+- Research-backed reference library (all claims sourced and dated): technical SEO, AI crawlers and robots policies, engines and IndexNow, structured data catalog, keyword research, content answerability, off-site entity, local and international, media, platform mechanics, agent readiness, measurement.
+- Gates expanded to G0–G10 with AI-bot access, Bing indexing, raw-HTML retrieval and release integrity.
+- Platform playbooks: Wix (verified against the Wix Help Center), Shopify, WordPress, Next.js and other frameworks, static sites.
+- Tools: `site_audit.py`, `bot_access.py`, `schema_validate.py`, `generate.py`, `indexnow.py`, `log_analyzer.py`, shared `seo_lib.py` (robots.txt parser with Google's semantics).
+- `templates/`: BUSINESS.md, ADR, QUERY-MAP.csv, GATE-REPORT.md, prompt-suite.csv.
+- pytest suite (offline fixture site). CI on Python 3.10/3.13. Weekly link check of all cited sources.
+
+### Changed
+- `schema_generator.py` rewritten: scriptable, 12 types, never invents values.
+- `audit_content.py` is labelled diagnostic-only, no longer installs packages silently, and exits non-zero on failure.
+- `SKILL.md` description and workflow broadened to full search + AI visibility.
+
+### Removed
+- `platform_preferences.md`, `citation_triggers.md`, `query_patterns.md` (unverified v1 advice, e.g. "Updated [Month Year]" titles and keyword density). Replaced by `platforms.md`, `content-answerability.md` and `keyword-research.md`.
+
+## [2.0.0] - 2026-11-27
+
+### Changed
+- Decision-driven workflow, release gates, ADRs, evaluation protocol and playbooks (PR #1).
 
 ## [1.0.0] - 2024-02-04
 

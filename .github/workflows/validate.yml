@@ -47,7 +47,7 @@ jobs:
         run: |
           mkdir -p dist
           zip -r "dist/chatbot-seo-${{ github.event.release.tag_name }}.skill" \
-            SKILL.md scripts/ references/ README.md LICENSE skill.json requirements.txt \
+            SKILL.md scripts/ references/ templates/ README.md LICENSE skill.json requirements.txt \
             -x "*.pyc" "__pycache__/*" ".git/*"
       - name: Upload release asset
         uses: softprops/action-gh-release@v2
