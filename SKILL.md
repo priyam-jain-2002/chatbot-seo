@@ -1,49 +1,66 @@
 ---
 name: chatbot-seo
-description: Audit, design, implement and evaluate SEO, GEO (generative engine optimization), AEO, AI discoverability, geographic search and conversion-aware website architecture. Use for indexing, headless migrations, ecommerce feeds, service pages, portfolios, answerability, search visibility and AI citation audits.
+description: Audit, plan, implement and measure full search and AI visibility for a website — technical SEO (crawling, indexing, meta tags, canonicals, robots.txt, sitemaps, rendering, Core Web Vitals), GEO/AEO for ChatGPT, Claude, Perplexity, Gemini, Copilot and Google AI Overviews (AI crawler access, answerability, entity signals), structured data, keyword research, local and international SEO, off-site footprint, Bing/IndexNow and AI-referral measurement. Use for SEO audits, AI visibility or citation problems, new site launches, migrations, headless commerce, service and portfolio sites.
 ---
 
-# SEO / GEO engineering
+# SEO / GEO visibility engineering
 
-Optimize for qualified discovery, reliable retrieval, accurate answers, trust, useful action and measured outcomes. Do not promise ranking, citation or revenue. Geographic SEO and generative engine optimization are distinct but can overlap.
+Make a website **discoverable, retrievable, answerable, trusted, actionable and measured** in classic search and in AI assistants. AI answer engines sit on top of search indexes and crawlers, so GEO starts with technical SEO. Google states that optimizing for its generative AI features "is still SEO". Never promise rankings, citations or revenue.
 
 ## Operating workflow
 
-1. Inspect existing project instructions, decisions, deployment, analytics and business constraints. Identify audience, geography, offer, conversion action and success metric. Record missing evidence rather than guessing.
-2. Establish baseline and map representative branded and nonbranded queries to actual public URLs, required facts and authoritative sources. Identify gaps in discovery versus answerability.
-3. Apply [release gates](references/gates.md). Classify PASS/FAIL/UNKNOWN/N/A; prioritize critical blockers and commercial impact, not arbitrary aggregate scores.
-4. Record consequential choices using [decision system](references/decision-system.md). Preserve accepted constraints. Compare alternatives and do nothing; state assumptions, rollback and acceptance tests.
-5. Implement smallest useful changes using [playbooks](references/playbooks.md). Read only applicable sections. Respect authorization; do not publish private information, fabricate claims, or silently change pricing or checkout rules.
-6. Verify in deployed environment with [evaluation protocol](references/evaluation.md). Distinguish implementation, deployment, crawling, indexing, citation and conversion as separate evidence states.
-7. Report baseline, changes, gate results, unresolved blockers, evidence, next actions and review date. Maintain project files for later agents and regression checks.
+1. **Context.** Read project instructions and existing decision files (`docs/discovery/` or similar). Capture the business in `BUSINESS.md`: audiences, markets, offers, conversion actions, constraints, baseline. Record missing evidence instead of guessing.
+2. **Baseline audit.** Run the tools (below), then check Search Console, Bing Webmaster Tools and analytics if you have access. Run the brand and nonbrand prompt suite (`references/evaluation.md`).
+3. **Gates.** Score every gate in `references/gates.md` as PASS / FAIL / UNKNOWN / N/A with evidence. Critical failures block releases. Don't average them away.
+4. **Decide.** Record consequential choices (AI-crawler policy, URL structure, international setup, faceted indexing, schema scope) as ADRs (`references/decision-system.md`).
+5. **Implement** the smallest changes that clear blockers, in this order: access → indexing → rendering → metadata/schema → content/answerability → entity/off-site → agent readiness. Use the matching reference file and the platform playbook.
+6. **Verify in production** (deployed URLs, not localhost). Implemented ≠ deployed ≠ crawled ≠ indexed ≠ cited ≠ converting. Report each as its own evidence state.
+7. **Report and maintain.** List gate results, changes, open blockers, next actions and a review date. Keep `QUERY-MAP.md`, `GATE-REPORT.md`, `EVALS.md` and `CHANGELOG.md` current for future agents.
 
 ## Core rules
 
-- Start with business intent, not keyword volume. Prioritize qualified buyers and meaningful conversion.
-- Canonical HTML pages, crawlable links, correct HTTP responses, metadata, sitemap and robots are foundational. Compare raw HTML with rendered output; do not mistake a text index for actual indexed pages.
-- Make each priority question answerable with explicit verified facts, source, scope, date and uncertainty. A discoverable page can still be unanswerable.
-- Build trustworthy entity and product/service signals. Use schema matching visible truth, not schema for its own sake. Avoid unsupported certifications, reviews and statistics.
-- Create genuinely useful pages for distinct intent; no doorway pages or mass-generated filler.
-- Make the next action work and measure it. Respect business constraints and unit economics.
-- Treat platform-specific ranking preferences as hypotheses unless supported by current official evidence. Verify current platform guidance before changing crawler policies or schema.
-- Never expose private data to improve AI retrieval. Respect crawler access policy and confidentiality.
+- Business intent first. Prioritise queries that bring qualified buyers.
+- Canonical, crawlable, server-rendered HTML is non-negotiable. Most AI fetchers don't execute JavaScript.
+- Allow the search/answer bots you want visibility from (Googlebot, bingbot, OAI-SearchBot, Claude-SearchBot, Claude-User, PerplexityBot, Applebot). Treat training bots as a separate business decision. Check the CDN/WAF, not just robots.txt.
+- Be indexed in **both Google and Bing**. Many assistants ground on Bing or their own crawl.
+- Every priority question must be answerable from explicit, sourced, current facts on a public URL.
+- Structured data must match visible content. It aids understanding and rich results; it is not an AI ranking hack.
+- No doorway pages, scaled near-duplicates, fake reviews, inauthentic mentions, cloaking or keyword stuffing.
+- Treat platform "preferences" as hypotheses unless official documentation backs them. Re-verify fast-moving facts (bot names, deprecations) before shipping.
+- Never expose private data. Never change pricing, checkout or business rules without an accepted decision.
 
-## Progressive disclosure
+## Reference map (read only what the task needs)
 
-- [Gates](references/gates.md): mandatory audit and release criteria.
-- [Decision system](references/decision-system.md): durable project files and ADR template.
-- [Evaluation](references/evaluation.md): reproducible search, AI and conversion tests.
-- [Playbooks](references/playbooks.md): commerce, services, portfolios and answerability.
+| Need | File |
+|---|---|
+| Release / audit criteria | `references/gates.md` |
+| Crawl, index, status codes, `<head>`, robots.txt, sitemaps, JS rendering, architecture, CWV | `references/technical-seo.md` |
+| AI bots, robots policies, CDN/WAF traps, llms.txt, Google AI controls | `references/ai-crawlers.md` |
+| Search Console, Bing Webmaster Tools, IndexNow, "not indexed" diagnosis | `references/engines-and-submission.md` |
+| Structured data types, templates, deprecations | `references/schema-catalog.md` |
+| Keyword and query research, clustering, query fan-out | `references/keyword-research.md` |
+| Content quality, answerability, E-E-A-T, page-type checklists | `references/content-answerability.md` |
+| Entity, profiles, reviews, digital PR, mentions | `references/offsite-entity.md` |
+| Local SEO, location pages, hreflang, international structure | `references/local-international.md` |
+| Images and video | `references/media.md` |
+| How each assistant or search surface retrieves and how to measure it | `references/platforms.md` |
+| AI agents using the site (semantic HTML, WebMCP, UCP) | `references/agent-readiness.md` |
+| Commerce, service, portfolio and answerability playbooks | `references/playbooks.md` |
+| Decision records and durable project files | `references/decision-system.md` |
+| Measurement, AI prompt suite, analytics | `references/evaluation.md` |
 
-## Legacy tools
+## Tools (`scripts/`)
 
-Existing scripts and references are retained for compatibility, not mandatory execution. Inspect code and dependencies before running, especially automatic installations or network calls. Content scores, keyword density and citation-trigger suggestions are diagnostics, not verified ranking signals or release gates. Schema generator output requires validation against visible content and current eligibility.
+All scripts run on Python 3.9+ and need `pip install -r requirements.txt`. None of them install packages automatically. Run any of them with `--help` for options.
 
-- scripts/audit_content.py
-- scripts/extract_queries.py
-- scripts/schema_generator.py
-- references/query_patterns.md
-- references/citation_triggers.md
-- references/platform_preferences.md
+| Script | Purpose |
+|---|---|
+| `site_audit.py` | Crawl a site or sitemap. Checks status, redirects, canonical, robots meta and headers, titles and descriptions, headings, hreflang reciprocity, JSON-LD parse and types, internal links, orphans, sitemap/robots consistency, page weight. Optional rendered-vs-raw comparison and PageSpeed (CWV) data. JSON + Markdown report. |
+| `bot_access.py` | Fetch URLs as each AI/search user agent and compare them with a browser fetch, plus the robots.txt verdict per bot |
+| `schema_validate.py` | Extract JSON-LD, check required and recommended properties for key Google types, flag deprecated types and values missing from the visible text |
+| `generate.py` | Generate robots.txt (policy presets), sitemap.xml / sitemap index, `<head>` meta block, llms.txt |
+| `schema_generator.py` | Generate JSON-LD for Organization, WebSite, LocalBusiness, Product, Service, Article, Person/ProfilePage, BreadcrumbList, VideoObject, FAQPage, Event, SoftwareApplication |
+| `indexnow.py` | Validate the IndexNow key file and submit changed URLs |
+| `audit_content.py` | Single-page content diagnostics (heuristic only, not a gate) |
 
-Legacy platform guidance is non-normative; the gates, verified current documentation and accepted project decisions take precedence.
+Playbooks for specific site platforms (Wix, Shopify, WordPress, Next.js and other headless setups) are in `references/playbooks.md`.

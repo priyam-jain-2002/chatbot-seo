@@ -1,18 +1,71 @@
 # Implementation playbooks
 
-## Headless commerce
-Treat the commerce backend as the authoritative catalog and operational source. Keep stable product/category routes, canonical URLs, crawlable navigation, accurate product/offer data, identifiers, images, availability, shipping and return policies. Reconcile price and inventory across storefront, backend and enabled channels. Verify feed acceptance separately from storefront SEO. Test server rendering or prerendering, dynamic data freshness, redirect migrations and checkout handoff. Do not assume headless is automatically better for SEO.
+Pick the business playbook and the platform playbook that apply. Each one assumes the gates (`gates.md`) and the reference files.
 
-For B2B, distinguish distributor, supplier, manufacturer and reseller accurately. Map procurement questions to product specs, pack sizes, MOQ/minimum order, quote paths, service areas, delivery terms and certifications where verified. A minimum checkout may be intentional: preserve it and optimize clarity and suitable basket building rather than removing it to improve raw conversion. Avoid unsupported delivery or availability promises; offer a quote/contact path where appropriate.
+## Business playbooks
 
-## Service business
-Map buyer problem, industry, location and service to real capabilities, evidence and a clear inquiry path. Publish distinct regional pages only when the service and content genuinely differ or meet specific local needs. Track qualified inquiries and downstream acceptance rather than form submissions alone.
+### Headless commerce
+Treat the commerce backend as the source of truth for the catalogue and operations. Keep stable product and category routes, canonical URLs, crawlable navigation, accurate Product/Offer data, identifiers (GTIN/MPN/SKU), images, availability, shipping and returns (organization-level policy markup plus Merchant Center). Reconcile price and inventory across storefront, backend, feeds and schema. Server-render or prerender product, category and content routes, and make sure new products reach the sitemap and IndexNow on publish without a rebuild. Decide which faceted URLs are indexable (`technical-seo.md` §7). Verify feed acceptance separately from storefront SEO. Test redirect migrations and the checkout handoff. Headless is not automatically better for SEO; it's only as good as its rendering and routing.
 
-## Portfolio and expertise
-Map nonbrand role/skill/problem queries to case studies with context, contribution, technical architecture, tradeoffs and evidence-backed impact. Protect employer/client confidentiality. Keep public project/article routes independently indexable with dynamic sitemap updates when needed; an index.txt or llms.txt file is optional supplementary material, not a substitute for HTML, links or sitemap.
+### B2B supply / distribution
+Describe your role accurately: distributor, supplier, manufacturer or reseller. Map procurement questions to specs, standards and certifications (verified), pack sizes, MOQ, quote paths, service areas, delivery terms and lead times, all stated in page text and in `Offer.eligibleQuantity` where priced. A minimum checkout value may be intentional. Preserve it, and make it clear plus easy to build a basket, rather than removing it to lift raw conversion. Don't promise availability or delivery you can't guarantee. Route uncertain cases to a quote. Claim industry directories that buyers actually use (`offsite-entity.md`).
 
-## Answerability
-For each target query enumerate necessary facts, authoritative source, public URL, freshness requirement and unsupported claims. Example: 'Can a supplier deliver 500 certified items to my facility tomorrow?' requires quantity, specification, current availability, destination, delivery cutoff and certification evidence. If unavailable, explicitly say confirmation is required and route to a quote. Never invent an answer to satisfy a query.
+### Service business
+Map buyer problem × industry × location × service to real capabilities, proof and a clear enquiry path. Create distinct regional pages only when the service or content genuinely differs (`local-international.md`). Use the Business Profile plus LocalBusiness/Service schema. Track qualified enquiries and accepted quotes, not just form submissions.
 
-## Platform guidance
-Use official crawler, indexing, structured-data and merchant documentation current at execution time. Search-enabled assistants vary by mode and query. Do not treat platform-specific preferences or keyword-density scores as established ranking factors. FAQ/HowTo markup does not guarantee rich results; schema must match visible content and current eligibility. Do not confuse geographic SEO with generative engine optimization.
+### Portfolio and expertise
+Map non-brand role, skill and problem queries to case studies with context, contribution, architecture, trade-offs and evidence-backed impact. Protect employer and client confidentiality. Use Person/ProfilePage schema with `sameAs` (LinkedIn, GitHub, publications). Make project and article routes indexable on their own, with sitemap updates on publish. An `llms.txt` file is optional extra material, never a substitute for HTML, links or a sitemap.
+
+### Publisher / content site
+Use Article schema with real authors, a topic hub structure, original reporting or data, honest dates, image and video SEO, and Google News / Discover eligibility where relevant. Choose a training-bot policy deliberately (`ai-crawlers.md` policy B is common).
+
+### SaaS / developer product
+Docs on crawlable HTML routes (not just a JS app), versioned URLs with canonicals, SoftwareApplication schema, comparison and integration pages, changelog pages. `llms.txt` plus Markdown docs are reasonable here, because coding agents read them. Consider an MCP server for docs.
+
+### Answerability (all sites)
+For each target query, list the facts it needs, the authoritative source, the public URL, the freshness requirement and any unsupported claims. Example: *"Can a supplier deliver 500 certified items to my facility tomorrow?"* needs quantity, specification, current availability, destination, delivery cutoff and certification evidence. If that isn't available, say plainly that confirmation is required and route to a quote. Never invent an answer to satisfy a query.
+
+## Platform playbooks
+
+Platform behaviour changes, so check the current platform help before acting.
+
+### Wix (Wix Editor / Wix Studio / Wix headless)
+Verified against the Wix Help Center, Nov 2026.
+- **Dashboard → SEO & GEO → Tools and settings.** Contains the Robots.txt Editor, SEO Settings by page type (title/description/robots-meta/markup patterns with variables) and the SEO Setup Checklist.
+- **robots.txt:** Wix's default allows all bots. Wix's own "block AI crawlers" help example lists `ChatGPT-User` and a non-standard `BingAI` token. Don't copy it blindly. Blocking `ChatGPT-User` reduces ChatGPT visibility, and `BingAI` isn't a documented user agent. Use the policy templates in `ai-crawlers.md` instead.
+- **Sitemap:** automatic sitemap index at `/sitemap.xml` with per-app sitemaps (Stores, Blog…), images and Wix-managed `lastmod`. **Changing a page's canonical can drop it from the sitemap.** Re-check after canonical edits.
+- **Search Console:** connect through the SEO Setup Checklist (needs a Premium plan plus a connected domain). Wix then submits the sitemap automatically. Add Bing Webmaster Tools by importing from Search Console or with a meta-tag verification.
+- **IndexNow:** automatic on Premium plans. Wix pings IndexNow on page changes, so no key file is needed.
+- **Structured data:** preset markups for Stores products, Bookings services, Blog posts and Events, editable per page type with variables. AI-generated markup is available for Blog posts. Manual JSON-LD can be added per page. Check presets plus manual blocks for duplicates and missing `shippingDetails`/`hasMerchantReturnPolicy` (`schema_validate.py`). Wix preset markup also feeds Wix's **NLWeb** integration for AI agents (`agent-readiness.md`).
+- **Robots meta:** per page or per page type: `noindex`, `nosnippet`, `max-snippet`, `max-image-preview` and more. `nosnippet` also removes the page from AI-feature snippets, so don't set it site-wide.
+- **Velo / custom code:** content injected by client-side code after load may be missing from the raw HTML. Prefer dataset-bound elements and verify with `bot_access.py`.
+- **Wix headless** (Wix backend with your own frontend): you own rendering, routes, sitemap, robots and schema. Apply the headless commerce playbook.
+
+### Shopify
+- `robots.txt.liquid` for custom rules. Auto-generated `/sitemap.xml` index. Canonicals on product variants and collection-scoped product URLs (`/collections/x/products/y` canonicalises to `/products/y`, so link to the canonical form).
+- Theme JSON-LD is often incomplete or duplicated by apps. Audit it and add `shippingDetails`/`hasMerchantReturnPolicy` or configure them in Merchant Center and Search Console.
+- Filter and search URLs: keep them non-indexable unless there's demand. Headless (Hydrogen): you own SSR, sitemap and schema.
+
+### WordPress
+- One SEO plugin (Yoast, Rank Math or SEOPress) for titles, canonicals, sitemaps and schema. Don't stack plugins that each output a graph.
+- Check "Discourage search engines" is **off** in production. Use IndexNow through a plugin or the Bing plugin. Disable or noindex thin attachment, tag and author archives if they're unused.
+- Caching and security plugins (Wordfence, Cloudflare) can block bots. Run `bot_access.py`.
+
+### Next.js / React / Vue / other JS frameworks
+- Use SSR, SSG or ISR for indexable routes. Use the App Router `metadata` / `generateMetadata` for titles, canonicals and OG tags. Use `app/sitemap.ts` and `app/robots.ts` (or the framework equivalents) generated from the content source, with `lastmod` taken from content timestamps, not build time.
+- Render JSON-LD in a server component `<script type="application/ld+json">`.
+- Return real 404s (`notFound()`). Avoid client-only data fetching for primary content. Trigger revalidation plus IndexNow on CMS publish webhooks.
+- Preview and staging deployments: `X-Robots-Tag: noindex` and authentication. Don't let preview URLs leak into canonicals or sitemaps.
+
+### Static sites (Hugo, Astro, Eleventy, Jekyll)
+Usually ideal for crawling. Make sure the sitemap and robots plugins are configured with the production base URL, there's a canonical per page, and the schema partials are filled in from front matter.
+
+## Sources (platforms)
+
+- Wix robots.txt editor: https://support.wix.com/en/article/editing-your-sites-robotstxt-file
+- Wix sitemap: https://support.wix.com/en/article/understanding-your-sites-sitemap-file
+- Wix IndexNow: https://support.wix.com/en/article/how-wix-uses-indexnow-to-inform-search-engines-about-your-site-changes
+- Wix structured data and presets: https://support.wix.com/en/article/adding-structured-data-markup-to-your-sites-pages-2546962, https://support.wix.com/en/article/understanding-preset-markups-for-your-sites-pages
+- Wix robots meta tag: https://support.wix.com/en/article/using-the-robots-meta-tag
+- Shopify robots.txt.liquid: https://shopify.dev/docs/storefronts/themes/seo/robots-txt
+- Next.js metadata, sitemap and robots: https://nextjs.org/docs/app/api-reference/file-conventions/metadata
