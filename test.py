@@ -45,9 +45,21 @@ def test_skill_structure():
         'skill.json',
         'scripts/audit_content.py',
         'scripts/schema_generator.py',
-        'references/query_patterns.md',
-        'references/citation_triggers.md',
-        'references/platform_preferences.md'
+        'references/gates.md',
+        'references/technical-seo.md',
+        'references/ai-crawlers.md',
+        'references/engines-and-submission.md',
+        'references/schema-catalog.md',
+        'references/keyword-research.md',
+        'references/content-answerability.md',
+        'references/offsite-entity.md',
+        'references/local-international.md',
+        'references/media.md',
+        'references/platforms.md',
+        'references/agent-readiness.md',
+        'references/playbooks.md',
+        'references/decision-system.md',
+        'references/evaluation.md'
     ]
     
     all_exist = True
