@@ -169,7 +169,7 @@ def test_indexnow_dry_run_and_host_guard(site, tmp_path):
     assert not ok
 
 
-@pytest.mark.parametrize("script", ["site_audit.py", "bot_access.py", "schema_validate.py", "generate.py", "schema_generator.py", "indexnow.py", "audit_content.py"])
+@pytest.mark.parametrize("script", ["site_audit.py", "bot_access.py", "schema_validate.py", "generate.py", "schema_generator.py", "indexnow.py", "audit_content.py", "log_analyzer.py"])
 def test_cli_help(script):
     r = subprocess.run([sys.executable, str(SCRIPTS / script), "--help"], capture_output=True, text=True)
     assert r.returncode == 0 and "usage" in r.stdout.lower()

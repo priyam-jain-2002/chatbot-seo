@@ -1,22 +1,62 @@
-# Chatbot SEO — SEO / GEO engineering skill
+# Chatbot SEO — full search + AI visibility skill
 
-A decision-driven skill for improving search and AI discovery, answerability and business outcomes. It combines technical SEO, generative engine optimization (GEO), answer engine optimization (AEO), geographic search and conversion-aware engineering.
+An agent skill (and toolkit) for making a website **discoverable, retrievable, answerable, trusted and measurable** in Google and Bing *and* in AI assistants: ChatGPT, Claude, Perplexity, Gemini, Copilot and Google AI Overviews / AI Mode.
 
-## Workflow
+It covers technical SEO (crawling, indexing, meta tags, canonicals, robots.txt, sitemaps, rendering, Core Web Vitals), GEO/AEO (AI-crawler access, answerability, entity signals), structured data, keyword research, local and international SEO, off-site footprint, Bing/IndexNow, agent readiness and AI-referral measurement. Every reference cites official documentation and is dated, and a weekly CI job checks all cited links.
 
+## How it works
+
+`SKILL.md` is the entry point for an agent. It runs a workflow (context → baseline audit → gates G0–G10 → decisions → implement → verify in production → report) and loads only the reference file each task needs.
+
+```
 Discoverability → Retrievability → Answerability → Trust → Actionability → Measurement
-
-Read [SKILL.md](SKILL.md) as the entry point. Use the [release gates](references/gates.md), [decision system](references/decision-system.md), [evaluation protocol](references/evaluation.md) and [implementation playbooks](references/playbooks.md). The skill works with headless commerce, service businesses and portfolios, without requiring a specific stack.
-
-## Install or inspect
-
-```bash
-git clone https://github.com/priyam-jain-2002/chatbot-seo.git
-cd chatbot-seo
 ```
 
-Load SKILL.md in your agent's supported skill mechanism. Existing Python utilities and legacy references remain available; inspect dependencies and behavior before executing. Their scores are heuristics, not ranking predictions. No guaranteed indexing, citation or conversion uplift is claimed.
+## Quick start
+
+```bash
+git clone https://github.com/priyam-jain-2002/chatbot-seo.git && cd chatbot-seo
+pip install -r requirements.txt          # Python 3.10+
+
+python scripts/site_audit.py https://www.example.com --max-pages 200 --out audit
+python scripts/bot_access.py https://www.example.com/ https://www.example.com/key-product
+python scripts/schema_validate.py https://www.example.com/key-product
+python scripts/generate.py robots --policy visible-no-training --sitemap https://www.example.com/sitemap.xml
+python scripts/log_analyzer.py access.log.gz --verify-dns
+```
+
+See [QUICKSTART.md](QUICKSTART.md) for a first full audit and [INSTALL.md](INSTALL.md) for installing it as a skill.
+
+## Tools
+
+| Script | Purpose |
+|---|---|
+| `site_audit.py` | Crawl and audit indexability, canonicals, sitemaps, hreflang, orphans, duplicates, JSON-LD, raw-HTML content, robots per bot. Optional rendered-vs-raw and Core Web Vitals. |
+| `bot_access.py` | Fetch pages as 14 search/AI bots vs a browser. Catches robots blocks, WAF challenges and missing content. |
+| `schema_validate.py` | JSON-LD vs Google requirements, value formats, visible-text match, deprecated types |
+| `generate.py` | robots.txt policies, sitemap/sitemap index, `<head>` meta, llms.txt |
+| `schema_generator.py` | JSON-LD for 12 types from JSON input |
+| `indexnow.py` | IndexNow submission (Bing, Yandex, Naver, …) |
+| `log_analyzer.py` | Server/CDN logs: bot activity, errors, spoofing, AI referrals |
+| `audit_content.py` | Single-page content heuristics (diagnostic only) |
+
+## Reference library
+
+`references/`: gates, technical-seo, ai-crawlers, engines-and-submission, schema-catalog, keyword-research, content-answerability, offsite-entity, local-international, media, platforms, agent-readiness, playbooks (business types plus Wix / Shopify / WordPress / Next.js), decision-system, evaluation.
+
+`templates/`: BUSINESS.md, ADR, QUERY-MAP.csv, GATE-REPORT.md and prompt-suite.csv to copy into your project.
+
+## What this skill will not do
+
+It won't promise rankings, citations or revenue. It doesn't recommend doorway pages, fake reviews, inauthentic mentions, cloaking or keyword stuffing. It treats llms.txt and "AI-only" files as optional, because Google says Search ignores them. It keeps platform "preferences" as hypotheses unless they're documented.
+
+## Development
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q tests        # offline fixture site; no network needed
+```
 
 ## License
 
-See the repository license.
+MIT — see [LICENSE](LICENSE).

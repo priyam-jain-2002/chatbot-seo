@@ -61,6 +61,9 @@ All scripts run on Python 3.10+ and need `pip install -r requirements.txt`. None
 | `generate.py` | Generate robots.txt (policy presets), sitemap.xml / sitemap index, `<head>` meta block, llms.txt |
 | `schema_generator.py` | Generate JSON-LD for Organization, WebSite, LocalBusiness, Product, Service, Article, Person/ProfilePage, BreadcrumbList, VideoObject, FAQPage, Event, SoftwareApplication |
 | `indexnow.py` | Validate the IndexNow key file and submit changed URLs |
+| `log_analyzer.py` | Server/CDN logs: hits per AI/search bot, error share, spoofed bots, priority pages never crawled, AI-referral visits |
 | `audit_content.py` | Single-page content diagnostics (heuristic only, not a gate) |
+
+Project templates (`templates/`): `BUSINESS.md`, `ADR-template.md`, `QUERY-MAP.csv`, `GATE-REPORT.md`, `prompt-suite.csv`. Copy them into the target project's `docs/discovery/`.
 
 Playbooks for specific site platforms (Wix, Shopify, WordPress, Next.js and other headless setups) are in `references/playbooks.md`.

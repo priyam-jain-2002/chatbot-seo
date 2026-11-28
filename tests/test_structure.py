@@ -35,3 +35,13 @@ def test_references_cite_sources_and_dates():
 def test_skill_json_valid():
     data = json.loads((ROOT / "skill.json").read_text())
     assert data["name"] == "chatbot-seo" and data["main"] == "SKILL.md"
+
+
+def test_templates_exist_and_csv_headers():
+    import csv
+    for name in ("BUSINESS.md", "ADR-template.md", "QUERY-MAP.csv", "GATE-REPORT.md", "prompt-suite.csv"):
+        assert (ROOT / "templates" / name).exists(), name
+    hdr = next(csv.reader((ROOT / "templates" / "prompt-suite.csv").open()))
+    assert {"surface", "prompt", "repeat", "brand_mentioned", "our_url_cited", "facts_correct"} <= set(hdr)
+    hdr = next(csv.reader((ROOT / "templates" / "QUERY-MAP.csv").open()))
+    assert {"query", "intent", "canonical_url", "required_facts"} <= set(hdr)
