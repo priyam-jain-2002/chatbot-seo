@@ -22,7 +22,7 @@ jobs:
           args: >-
             --no-progress --max-concurrency 4 --retry-wait-time 5 --max-retries 3
             --accept 200,206,403,429
-            --exclude 'example\.com' --exclude 'localhost' --exclude 'manage\.wix\.com'
+            --exclude 'example\.(com|org)' --exclude 'Q000000' --exclude '@example' --exclude '…' --exclude '%E2%80%A6' --exclude 'localhost' --exclude 'manage\.wix\.com'
             --exclude 'linkedin\.com' --exclude 'maps\.google\.com'
             SKILL.md references/*.md
           fail: true

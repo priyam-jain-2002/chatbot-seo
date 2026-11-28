@@ -74,5 +74,5 @@ Search your brand on Google, Bing, ChatGPT, Claude, Perplexity and Gemini (see `
 - Apple Business Connect: https://businessconnect.apple.com/
 - Google spam policies (link spam, site reputation abuse, scaled content): https://developers.google.com/search/docs/essentials/spam-policies
 - Google review policies: https://support.google.com/contributionpolicy/answer/7400114
-- FTC rule on fake reviews (2024): https://www.ftc.gov/legal-library/browse/rules/rule-use-consumer-reviews-testimonials
+- FTC rule on fake reviews (16 CFR Part 465, 2024): https://www.federalregister.gov/documents/2024/08/22/2024-18519/trade-regulation-rule-on-the-use-of-consumer-reviews-and-testimonials
 - Wikidata notability: https://www.wikidata.org/wiki/Wikidata:Notability
