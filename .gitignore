@@ -45,3 +45,6 @@ Thumbs.db
 test-output/
 *.test.html
 *.test.md
+
+__pycache__/
+.pytest_cache/
