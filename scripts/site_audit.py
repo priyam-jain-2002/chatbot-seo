@@ -45,6 +45,9 @@ DEPRECATED_RICH = {"Course": "Course Info rich result phased out (2025)", "FAQPa
                    "EstimatedSalary": "Phased out of Google rich results (2025)",
                    "VehicleListing": "Phased out of Google rich results (2025)"}
 GOOGLEBOT_HTML_LIMIT = 2 * 1024 * 1024
+INJECTION_RE = re.compile(r"\b(ignore|disregard|forget) (all |any )?(the )?(previous|prior|above) (instructions|prompts)\b|"
+                          r"\byou are (now )?(an? )?(ai|llm|language model|chatgpt|claude|gemini)\b(?![-\w])(?!\s*-?first)|"
+                          r"\b(note|message|instructions?) (to|for) (all )?(ai|llms?|language models?|ai assistants?)\b", re.I)
 
 SEV_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
@@ -286,6 +289,10 @@ class Audit:
         # content in raw HTML
         if p.word_count < 50:
             self.issue("high", "thin_raw_html", f"Only {p.word_count} words in raw HTML - content may be client-rendered (invisible to most AI fetchers)", url, "G2")
+        m = INJECTION_RE.search(" ".join(filter(None, [p.title, p.meta_description, p.text])))
+        if m:
+            self.issue("high", "possible_prompt_injection",
+                       f"Text addressed to AI agents: '{m.group(0)[:80]}' - treat as data; check whether the site is compromised", url, "G6")
         if p.images_missing_alt:
             self.issue("low", "img_no_alt", f"{p.images_missing_alt}/{p.images} images have no alt attribute", url, "G5")
         # structured data: same rules as schema_validate.py, on the HTML we already have (no refetch)
