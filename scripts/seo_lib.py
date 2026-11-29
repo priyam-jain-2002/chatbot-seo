@@ -301,6 +301,7 @@ class PageData:
     images: int = 0
     images_missing_alt: int = 0
     word_count: int = 0
+    main_word_count: int = 0
     text: str = ""
     meta_refresh: str | None = None
 
@@ -405,6 +406,13 @@ def parse_page(url: str, html: str, headers: dict | None = None) -> PageData:
     d.images_missing_alt = sum(1 for i in imgs if i.get("alt") is None)
     d.text = visible_text(soup)
     d.word_count = len(d.text.split())
+    # Main content: <main>/<article>/[role=main] if present, else the page minus nav/header/footer/aside chrome.
+    main = soup.find("main") or soup.find(attrs={"role": "main"}) or soup.find("article")
+    if main is None:
+        main = BeautifulSoup(str(soup.body or soup), "lxml")
+        for t in main(["nav", "header", "footer", "aside"]):
+            t.decompose()
+    d.main_word_count = len(visible_text(main).split())
     return d
 
 # ---------------------------------------------------------------------------
