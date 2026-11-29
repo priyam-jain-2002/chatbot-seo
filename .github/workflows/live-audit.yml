@@ -45,7 +45,7 @@ jobs:
           python scripts/site_audit.py "$URL" --max-pages "$MAX_PAGES" --delay 8 \
             --compare-rendered --out out/site_audit || true
           cat out/site_audit.md
-          python -c "import json;r=json.load(open('out/site_audit.json'));[print(json.dumps({k:p.get(k) for k in ('url','status','title','canonical','h1','word_count','rendered_word_count','schema_types','meta_robots','hreflang','psi')})) for p in r['pages']]"
+          python -c "import json;r=json.load(open('out/site_audit.json'));[print(json.dumps({k:p.get(k) for k in ('url','status','word_count','rendered_word_count','schema_types','schema_errors','schema_warnings')})) for p in r['pages']]"
       - name: Pick sample URLs (home + first product/category/blog pages found)
         run: |
           python - <<'PY'
@@ -62,10 +62,9 @@ jobs:
           PY
       - name: Bot access (sample pages)
         run: |
-          sleep 60
-          python scripts/bot_access.py --urls out/samples.txt --bots search --pause 2 --json out/bot_access.json | tee out/bot_access.txt || true
-      - name: Schema validation
-        run: python scripts/schema_validate.py --urls out/samples.txt --json out/schema.json | tee out/schema.txt || true
+          sleep 180
+          head -3 out/samples.txt > out/samples3.txt
+          python scripts/bot_access.py --urls out/samples3.txt --bots search --pause 4 --json out/bot_access.json | tee out/bot_access.txt || true
       - name: Raw files
         run: |
           curl -sS -A "Mozilla/5.0" "${URL%/}/robots.txt" -o out/robots.txt -w "robots %{http_code}\n" || true; cat out/robots.txt
@@ -73,7 +72,7 @@ jobs:
           curl -sS -A "Mozilla/5.0" "${URL%/}/llms.txt" -o out/llms.txt -w "llms %{http_code}\n" || true
       - name: Summary
         run: |
-          { echo '## Site audit'; head -c 60000 out/site_audit.md; echo; echo '## Bot access'; echo '```'; cat out/bot_access.txt; echo '```'; echo '## Schema'; echo '```'; cat out/schema.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '## Site audit'; head -c 60000 out/site_audit.md; echo; echo '## Bot access'; echo '```'; cat out/bot_access.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: live-audit

@@ -173,3 +173,18 @@ def test_indexnow_dry_run_and_host_guard(site, tmp_path):
 def test_cli_help(script):
     r = subprocess.run([sys.executable, str(SCRIPTS / script), "--help"], capture_output=True, text=True)
     assert r.returncode == 0 and "usage" in r.stdout.lower()
+
+
+def test_orphans_not_reported_when_crawl_budget_hit(site, tmp_path):
+    # Found live: a 40-page budget on a 337-URL site flagged unreached products as orphans.
+    out = tmp_path / "small"
+    site_audit.main([site + "/", "--delay", "0", "--max-pages", "2", "--out", str(out)])
+    rep = json.loads(Path(str(out) + ".json").read_text())
+    c = codes(rep)
+    assert "orphan_page" not in c and "orphan_check_skipped" in c
+
+
+def test_schema_rules_run_inside_crawl(audit):
+    c = codes(audit, "/products/gloves")
+    assert "schema_error" in c                         # bad price/currency/availability from schema_validate rules
+    assert "jsonld_invalid" in c and "deprecated_rich_type" in c

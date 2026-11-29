@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from collections import Counter, defaultdict, deque
@@ -32,11 +33,12 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import schema_validate  # noqa: E402
 from seo_lib import (BOTS, HREFLANG_RE, RobotsTxt, fetch, iso_date_ok,  # noqa: E402
                      normalize_url, parse_page, parse_sitemap, same_site)
 
 KEY_BOTS = ["Googlebot", "bingbot", "OAI-SearchBot", "Claude-SearchBot", "PerplexityBot"]
-DEPRECATED_RICH = {"FAQPage": "FAQ rich results no longer shown in Google (since 2026-05-07); markup optional",
+DEPRECATED_RICH = {"Course": "Course Info rich result phased out (2025)", "FAQPage": "FAQ rich results no longer shown in Google (since 2026-05-07); markup optional",
                    "HowTo": "HowTo rich results retired by Google (2023); markup optional",
                    "SpecialAnnouncement": "Phased out of Google rich results (2025)",
                    "ClaimReview": "Phased out of Google rich results (2025)",
@@ -167,6 +169,7 @@ class Audit:
             queue.append(normalize_url(self.start))
             queue.extend(u for u in self.sitemap_urls.keys())
         seen = set()
+        self.crawl_complete = False
         while queue and len(self.pages) < self.max_pages:
             url = queue.popleft()
             if url in seen or not self.in_scope(url):
@@ -196,6 +199,7 @@ class Audit:
                     if link not in seen:
                         queue.append(link)
             time.sleep(self.delay)
+        self.crawl_complete = not self.inconclusive and not any(u not in seen and self.in_scope(u) for u in queue)
 
     def audit_page(self, url: str) -> dict:
         f = fetch(url)
@@ -283,12 +287,20 @@ class Audit:
             self.issue("high", "thin_raw_html", f"Only {p.word_count} words in raw HTML - content may be client-rendered (invisible to most AI fetchers)", url, "G2")
         if p.images_missing_alt:
             self.issue("low", "img_no_alt", f"{p.images_missing_alt}/{p.images} images have no alt attribute", url, "G5")
-        # structured data
-        for err in p.jsonld_errors:
-            self.issue("high", "jsonld_invalid", err, url, "G5")
-        for t in p.schema_types():
-            if t in DEPRECATED_RICH:
-                self.issue("info", "deprecated_rich_type", f"{t}: {DEPRECATED_RICH[t]}", url, "G5")
+        # structured data: same rules as schema_validate.py, on the HTML we already have (no refetch)
+        sv = schema_validate.validate(f.final_url, f.text, f.headers)
+        rec["schema_errors"], rec["schema_warnings"] = sv["errors"], sv["warnings"]
+        for fd in sv["findings"]:
+            if fd["message"].startswith("Invalid JSON-LD"):
+                self.issue("high", "jsonld_invalid", fd["message"], url, "G5")
+            elif fd["type"] in DEPRECATED_RICH:
+                self.issue("info", "deprecated_rich_type", f"{fd['type']}: {DEPRECATED_RICH[fd['type']]}", url, "G5")
+            elif fd["severity"] == "error":
+                self.issue("high", "schema_error", f"{fd['type']}: {fd['message']}", url, "G5")
+            elif fd["severity"] == "warning":
+                self.issue("low", "schema_warning", f"{fd['type']}: {fd['message']}", url, "G5")
+            else:
+                self.issue("info", "schema_info", fd["message"], url, "G5")
         rec["_hreflang_final"] = final
         return rec
 
@@ -326,7 +338,10 @@ class Audit:
                 if tgt.get("status") and (tgt["status"] >= 300 or tgt.get("redirects")):
                     self.issue("high", "canonical_target_bad", f"Canonical target {c} returns {tgt['status']} / redirects", r["url"], "G3")
         # orphans: in sitemap, crawled as 200 HTML, but no internal inlinks
-        if not self.sitemap_only and not self.rate_limited:
+        if not self.sitemap_only and not self.rate_limited and not getattr(self, "crawl_complete", True):
+            self.issue("info", "orphan_check_skipped", f"Crawl stopped at --max-pages {self.max_pages} before following every link; "
+                       "orphan detection needs a complete crawl (raise --max-pages)", None, "G1")
+        elif not self.sitemap_only and not self.rate_limited:
             for u in self.sitemap_urls:
                 if u in self.pages and self.pages[u].get("status") == 200 and not self.inlinks.get(u) and u != normalize_url(self.start):
                     self.issue("medium", "orphan_page", "In sitemap but not linked from any crawled page", u, "G1")
@@ -334,7 +349,7 @@ class Audit:
             self.issue("high", "no_sitemap_urls", "No sitemap URLs found (robots.txt Sitemap: or /sitemap.xml)", self.start, "G1")
 
     # --------------------------------------------------------------- optional
-    def compare_rendered(self, limit: int = 10):
+    def compare_rendered(self, limit: int = 3):
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
@@ -350,9 +365,14 @@ class Audit:
                 try:
                     # "networkidle" never fires on sites with chat widgets / analytics beacons (seen on Wix):
                     # wait for load, then give client code a few seconds to render.
-                    pg.goto(u, wait_until="load", timeout=45000)
+                    resp = pg.goto(u, wait_until="load", timeout=45000)
                     pg.wait_for_timeout(4000)
-                    rendered = pp(u, pg.content())
+                    html = pg.content()
+                    status = resp.status if resp else None
+                    if status != 200 or re.search(r"challenge-platform|Just a moment|rate limited|captcha", html[:20000], re.I):
+                        self.issue("info", "render_inconclusive", f"Headless browser got {status} / challenge page - rendered comparison skipped", u, "G2")
+                        continue
+                    rendered = pp(u, html)
                 except Exception as e:  # noqa: BLE001
                     self.issue("info", "render_error", str(e)[:200], u, "G2")
                     continue
