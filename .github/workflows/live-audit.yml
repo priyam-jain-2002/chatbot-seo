@@ -1,0 +1,72 @@
+name: Live audit
+
+# Read-only audit of a public site from GitHub's network (polite crawl).
+# Run: Actions → Live audit → Run workflow, or push to a branch named live-audit/**
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site home URL
+        required: true
+        default: https://www.quarksindustrials.com/
+      max_pages:
+        description: Max pages to crawl
+        default: '150'
+      sample_urls:
+        description: Extra URLs for bot/schema checks (space-separated, optional)
+        default: ''
+  push:
+    branches: [ 'live-audit/**' ]
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      URL: ${{ github.event.inputs.url || 'https://www.quarksindustrials.com/' }}
+      MAX_PAGES: ${{ github.event.inputs.max_pages || '150' }}
+      SAMPLES: ${{ github.event.inputs.sample_urls || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: |
+          pip install -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Site audit (raw + rendered + PSI)
+        run: |
+          mkdir -p out
+          python scripts/site_audit.py "$URL" --max-pages "$MAX_PAGES" --delay 0.5 \
+            --compare-rendered --psi --out out/site_audit || true
+      - name: Pick sample URLs (home + first product/category/blog pages found)
+        run: |
+          python - <<'PY'
+          import json, os
+          rep = json.load(open("out/site_audit.json"))
+          urls = [p["url"] for p in rep["pages"] if p.get("status") == 200 and p.get("title")]
+          pick = [os.environ["URL"]]
+          for key in ("/product", "/shop", "/category", "/blog", "/post", "/contact", "/about"):
+              pick += [u for u in urls if key in u][:2]
+          pick += os.environ.get("SAMPLES", "").split()
+          pick = list(dict.fromkeys(pick))[:12]
+          open("out/samples.txt", "w").write("\n".join(pick) + "\n")
+          print("\n".join(pick))
+          PY
+      - name: Bot access
+        run: python scripts/bot_access.py --urls out/samples.txt --json out/bot_access.json | tee out/bot_access.txt || true
+      - name: Schema validation
+        run: python scripts/schema_validate.py --urls out/samples.txt --json out/schema.json | tee out/schema.txt || true
+      - name: Raw files
+        run: |
+          curl -sS -A "Mozilla/5.0" "${URL%/}/robots.txt" -o out/robots.txt -w "robots %{http_code}\n" || true
+          curl -sS -A "Mozilla/5.0" "${URL%/}/sitemap.xml" -o out/sitemap.xml -w "sitemap %{http_code}\n" || true
+          curl -sS -A "Mozilla/5.0" "${URL%/}/llms.txt" -o out/llms.txt -w "llms %{http_code}\n" || true
+      - name: Summary
+        run: |
+          { echo '## Site audit'; head -c 60000 out/site_audit.md; echo; echo '## Bot access'; echo '```'; cat out/bot_access.txt; echo '```'; echo '## Schema'; echo '```'; cat out/schema.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-audit
+          path: out/
