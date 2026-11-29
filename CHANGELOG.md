@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-11-29
+
+Failure-mode analysis fixes. Each was reproduced by a test before the fix.
+
+### Fixed
+- robots.txt starting with a UTF-8 BOM was parsed as allow-all (#6).
+- Prompt-injection guard: SKILL.md treats audited content as data; `possible_prompt_injection` finding (#7).
+- New checks: soft 404, canonical-host variants, thin *main* content (#8).
+- Bot-scoped robots directives (`googlebot`, `bingbot:`), microdata/RDFa detection, crawl-trap cap (#9).
+- UA-only blocks reported as ambiguous (real block or WAF spoof protection) with verification steps (#10).
+- Freshness warnings for references unverified for over 120 days, plus a re-verification checklist (#11).
+- Dependency major versions pinned; Live audit takes its URL from the input or the `LIVE_AUDIT_URL` variable (#12).
+
 ## [2.1.1] - 2026-11-29
 
 Fixes from live testing against a production Wix-headless (Astro) store behind Cloudflare.
