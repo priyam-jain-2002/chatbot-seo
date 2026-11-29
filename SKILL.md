@@ -56,6 +56,7 @@ All scripts run on Python 3.10+ and need `pip install -r requirements.txt`. None
 
 | Script | Purpose |
 |---|---|
+| `visibility_check.py` | **Start here.** One command: bot checks, then the full audit, then a draft `GATE-REPORT.md`, `TOP-FIXES.md` and `visibility.json`. `--site-url` for local previews. Exits 1 on critical findings (CI gate). |
 | `site_audit.py` | Crawl a site or sitemap. Checks status, redirects, canonical, robots meta and headers, titles and descriptions, headings, hreflang reciprocity, JSON-LD parse and types, internal links, orphans, sitemap/robots consistency, page weight. Optional rendered-vs-raw comparison and PageSpeed (CWV) data. JSON + Markdown report. |
 | `bot_access.py` | Fetch URLs as each AI/search user agent and compare them with a browser fetch, plus the robots.txt verdict per bot |
 | `schema_validate.py` | Extract JSON-LD, check required and recommended properties for key Google types, flag deprecated types and values missing from the visible text |
