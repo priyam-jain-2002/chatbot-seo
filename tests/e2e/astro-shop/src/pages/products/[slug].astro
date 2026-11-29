@@ -1,0 +1,15 @@
+---
+import Base from "../../layouts/Base.astro";
+import products from "../../data/products.json";
+import { productSchema } from "../../components/productSchema.js";
+export function getStaticPaths() {
+  return products.map((p) => ({ params: { slug: p.slug }, props: { p } }));
+}
+const { p } = Astro.props;
+---
+<Base title={`${p.name} | Example Shop`} description={p.description} jsonld={[productSchema(p, Astro.site)]}>
+  <h1>{p.name}</h1>
+  <img src={p.image} alt={p.name} width="600" height="600" />
+  <p>{p.description}</p>
+  <p>Price: ₹{p.price} including GST. SKU {p.sku}. In stock in Gurugram, dispatched the same day for orders placed before 2 pm, with returns accepted within 7 days for unopened items.</p>
+</Base>

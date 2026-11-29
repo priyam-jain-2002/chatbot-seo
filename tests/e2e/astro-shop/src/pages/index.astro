@@ -1,0 +1,10 @@
+---
+import Base from "../layouts/Base.astro";
+import products from "../data/products.json";
+const org = { "@context": "https://schema.org", "@type": "Organization", name: "Example Shop", url: Astro.site.href, logo: new URL("/logo.png", Astro.site).href };
+---
+<Base title="Example Shop – Facility and Washroom Supplies in Delhi NCR" description="Facility, washroom and cleaning supplies for offices and hotels in Delhi NCR, delivered next working day in Gurugram." jsonld={[org]}>
+  <h1>Facility and washroom supplies for Delhi NCR businesses</h1>
+  <p>We supply gloves, hand dryers, cleaning chemicals and washroom equipment to offices, hotels and hospitals across Delhi NCR. Orders placed before 2 pm are dispatched the same day and delivered in Gurugram on the next working day. Business customers can request a single consolidated quotation for every site they manage.</p>
+  <ul>{products.map((p) => <li><a href={`/products/${p.slug}`}>{p.name}</a></li>)}</ul>
+</Base>

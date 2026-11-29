@@ -46,6 +46,8 @@ DEPRECATED_RICH = {"Course": "Course Info rich result phased out (2025)", "FAQPa
                    "EstimatedSalary": "Phased out of Google rich results (2025)",
                    "VehicleListing": "Phased out of Google rich results (2025)"}
 GOOGLEBOT_HTML_LIMIT = 2 * 1024 * 1024
+JS_SHELL_RE = re.compile(r"<(div|main|section)[^>]*\bid=[\"']?(root|app|__next|__nuxt|svelte|q-app|ember-application)[\"']?[^>]*>\s*</\1>"
+                         r"|<noscript>[^<]{0,200}(enable|requires?) javascript", re.I)
 MAX_QUERY_VARIANTS = 5  # crawl at most this many ?query variants of one path (calendar/filter traps)
 INJECTION_RE = re.compile(r"\b(ignore|disregard|forget) (all |any )?(the )?(previous|prior|above) (instructions|prompts)\b|"
                           r"\byou are (now )?(an? )?(ai|llm|language model|chatgpt|claude|gemini)\b(?![-\w])(?!\s*-?first)|"
@@ -342,7 +344,10 @@ class Audit:
             self.issue("medium", "hreflang_no_self", "hreflang set does not include a self-reference", url, "G3")
         # content in raw HTML
         if p.main_word_count < 50:
-            self.issue("high", "thin_raw_html", f"Only {p.main_word_count} words of main content in raw HTML ({p.word_count} incl. nav/footer) - content may be client-rendered (invisible to most AI fetchers)", url, "G2")
+            if JS_SHELL_RE.search(f.text):
+                self.issue("high", "thin_raw_html", f"Only {p.main_word_count} words of main content in raw HTML ({p.word_count} incl. nav/footer) and an empty app container - content is client-rendered (invisible to most AI fetchers)", url, "G2")
+            else:
+                self.issue("medium", "thin_content", f"Only {p.main_word_count} words of main content (server-rendered) - add substantive, specific content or merge the page", url, "G6")
         m = INJECTION_RE.search(" ".join(filter(None, [p.title, p.meta_description, p.text])))
         if m:
             self.issue("high", "possible_prompt_injection",

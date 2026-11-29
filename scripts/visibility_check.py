@@ -37,6 +37,9 @@ HUMAN_GATES = {"G0": ("Business alignment", "fill BUSINESS.md (templates/)"),
                "G8": ("Distribution", "Merchant Center / Business Profile / marketplaces consistency"),
                "G9": ("Measurement", "Search Console, Bing Webmaster Tools (AI Performance), GA4 AI channel, prompt suite")}
 
+# Findings whose severity depends on intent the tool can't know: a gate can't PASS until a human confirms them.
+NEEDS_CONFIRMATION = {"noindex", "noindex_for_bot", "nosnippet", "cross_domain_canonical"}
+
 HINTS = {
     "noindex": ("Remove noindex (meta robots / X-Robots-Tag) from pages that should rank", "technical-seo.md §3"),
     "noindex_for_bot": ("Remove the bot-specific noindex directive", "technical-seo.md §3"),
@@ -44,8 +47,21 @@ HINTS = {
     "sitemap_url_redirects": ("List final URLs in the sitemap, not redirecting ones", "technical-seo.md §5"),
     "sitemap_url_not_canonical": ("List canonical URLs only in the sitemap", "technical-seo.md §5"),
     "no_sitemap_urls": ("Publish /sitemap.xml and reference it in robots.txt", "technical-seo.md §5"),
+    "sitemap_unreachable": ("Make the sitemap URL listed in robots.txt return 200 (or fix the Sitemap: line)", "technical-seo.md §5"),
+    "sitemap_invalid": ("Serve a valid urlset/sitemapindex XML", "technical-seo.md §5"),
+    "robots_no_sitemap": ("Add 'Sitemap: https://<host>/sitemap.xml' to robots.txt", "technical-seo.md §4"),
+    "nosnippet": ("Remove nosnippet unless you mean to hide text from snippets and AI features", "ai-crawlers.md §7"),
+    "no_lang": ("Set <html lang>", "technical-seo.md §3"),
+    "no_viewport": ("Add the viewport meta tag", "technical-seo.md §3"),
+    "temporary_redirect": ("Use 301/308 for permanent moves", "technical-seo.md §2"),
+    "multiple_h1": ("Use one H1 per page", "technical-seo.md §3"),
+    "img_no_alt": ("Add descriptive alt text (empty alt for decorative images)", "media.md"),
+    "schema_warning": ("Add the recommended structured-data property if the value is on the page", "schema-catalog.md"),
+    "short_title": ("Write a more descriptive title", "technical-seo.md §3"),
+    "duplicate_description": ("Make meta descriptions unique per page", "technical-seo.md §3"),
     "robots_blocks_bot": ("Allow the search/answer bots in robots.txt (generate.py robots)", "ai-crawlers.md §2"),
     "robots_5xx": ("Make /robots.txt return 200 reliably", "technical-seo.md §4"),
+    "thin_content": ("Add substantive, specific content (facts, specs, proof) or merge the page", "content-answerability.md"),
     "thin_raw_html": ("Server-render main content (SSR/SSG); AI fetchers don't run JS", "technical-seo.md §6"),
     "js_dependent_content": ("Server-render main content (SSR/SSG)", "technical-seo.md §6"),
     "multiple_canonicals": ("Output exactly one canonical per page", "technical-seo.md §3"),
@@ -95,9 +111,13 @@ def score_gates(rep: dict, dev_mode: bool, bot_results: list) -> dict:
             blockers += [{"severity": "high", "code": "bot_access", "url": b["url"], "message": "; ".join(p for r in b["bots"].values() for p in r.get("problems", []))[:160]}
                          for b in bot_results if not b.get("inconclusive")
                          and any(r.get("problems") and r.get("role") in ("search", "user-fetch") for r in b["bots"].values())]
+        confirm = [i for i in rep["issues"] if i["gate"] == g and i["code"] in NEEDS_CONFIRMATION and i["severity"] == "medium"]
         if blockers:
             codes = sorted({b["code"] for b in blockers})
             gates[g] = {"name": name, "status": "FAIL", "evidence": f"{len(blockers)} critical/high: {', '.join(codes)}"}
+        elif confirm:
+            urls = ", ".join(sorted({i["url"] for i in confirm})[:3])
+            gates[g] = {"name": name, "status": "UNKNOWN", "evidence": f"confirm these are intended: {', '.join(sorted({i['code'] for i in confirm}))} on {urls}"}
         elif inconclusive:
             gates[g] = {"name": name, "status": "UNKNOWN", "evidence": "audit inconclusive (rate-limited) - re-run slower"}
         else:

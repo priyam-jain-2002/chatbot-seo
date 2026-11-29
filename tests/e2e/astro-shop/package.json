@@ -1,0 +1,7 @@
+{
+  "name": "e2e-astro-shop",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "astro build", "preview": "astro preview --port 4321 --host 127.0.0.1" },
+  "dependencies": { "astro": "5.18.2", "@astrojs/sitemap": "3.7.6" }
+}
