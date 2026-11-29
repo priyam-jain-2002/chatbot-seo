@@ -9,6 +9,22 @@ Thanks for helping keep this skill accurate. Search and AI platforms change mont
 3. Mark anything undocumented as a hypothesis. Don't add "platform preferences" without evidence.
 4. No tactics that conflict with spam policies (doorway pages, fake reviews, cloaking, inauthentic mentions).
 
+## Quarterly re-verification
+
+The facts most likely to change. Re-check them against their sources at least every 120 days (CI warns weekly when a file's "Verified" date is older), and update the date:
+
+| Fact | File | Source |
+|---|---|---|
+| AI/search bot names, roles, robots.txt behaviour | `ai-crawlers.md`, `scripts/seo_lib.py`, `scripts/log_analyzer.py` | OpenAI, Anthropic, Perplexity, Google, Apple, Meta crawler docs |
+| Google AI features controls, Search Console AI reporting/toggle | `ai-crawlers.md`, `platforms.md`, `evaluation.md` | Search Central AI features + AI optimization guide |
+| Rich-result deprecations (FAQ, HowTo, 2025 phase-outs) | `schema-catalog.md`, `scripts/schema_validate.py`, `scripts/site_audit.py` | Search gallery, Search Central blog |
+| Googlebot byte limits, sitemap limits | `technical-seo.md` | Google crawler / sitemap docs |
+| Bing AI Performance, IndexNow participants | `engines-and-submission.md` | Bing Webmaster blog, indexnow.org |
+| GA4 AI Assistant channel definition | `evaluation.md` | GA4 default channel group help |
+| CDN defaults (Cloudflare AI-bot blocking) | `ai-crawlers.md` | Cloudflare docs/changelog |
+| Platform behaviour (Wix, Shopify, Next.js) | `playbooks.md` | Vendor help centers |
+| Agent protocols (WebMCP, UCP) status | `agent-readiness.md` | Chrome / Google developer docs |
+
 ## Code
 
 - Python 3.10+, standard library plus `requests`, `beautifulsoup4` and `lxml`. Optional extras (playwright) must be imported lazily and degrade gracefully.
