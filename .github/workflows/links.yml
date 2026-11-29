@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Warn on stale "Verified" dates (>120 days)
+        run: python3 .github/scripts/freshness.py references
       - name: Check links in SKILL.md and references
         uses: lycheeverse/lychee-action@v2
         with:

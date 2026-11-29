@@ -30,7 +30,7 @@ For each target query, list the facts it needs, the authoritative source, the pu
 Platform behaviour changes, so check the current platform help before acting.
 
 ### Wix (Wix Editor / Wix Studio / Wix headless)
-Verified against the Wix Help Center, Nov 2026.
+Verified against the Wix Help Center on 2026-11-29.
 - **Dashboard → SEO & GEO → Tools and settings.** Contains the Robots.txt Editor, SEO Settings by page type (title/description/robots-meta/markup patterns with variables) and the SEO Setup Checklist.
 - **robots.txt:** Wix's default allows all bots. Wix's own "block AI crawlers" help example lists `ChatGPT-User` and a non-standard `BingAI` token. Don't copy it blindly. Blocking `ChatGPT-User` reduces ChatGPT visibility, and `BingAI` isn't a documented user agent. Use the policy templates in `ai-crawlers.md` instead.
 - **Sitemap:** automatic sitemap index at `/sitemap.xml` with per-app sitemaps (Stores, Blog…), images and Wix-managed `lastmod`. **Changing a page's canonical can drop it from the sitemap.** Re-check after canonical edits.
