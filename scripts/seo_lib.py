@@ -192,7 +192,7 @@ class RobotsTxt:
         agents: list[str] = []
         rules: list[tuple[str, str]] = []
         last_was_agent = False
-        for raw in text.splitlines():
+        for raw in text.lstrip("﻿").splitlines():
             line = raw.split("#", 1)[0].strip()
             if not line or ":" not in line:
                 continue

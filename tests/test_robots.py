@@ -50,3 +50,9 @@ def test_sitemaps_content_signals_and_crawl_delay():
 def test_googlebot_image_is_not_googlebot():
     r = RobotsTxt("User-agent: Googlebot-Image\nDisallow: /\n")
     assert r.can_fetch("Googlebot", "https://x.com/a")
+
+
+def test_utf8_bom_does_not_hide_first_group():
+    # FMEA #2: a BOM (common from Windows editors) glued to "User-agent" made the first group vanish -> false "allowed".
+    r = RobotsTxt("﻿User-agent: *\nDisallow: /\n")
+    assert not r.can_fetch("Googlebot", "https://x.com/page")
