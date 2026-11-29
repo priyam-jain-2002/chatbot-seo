@@ -119,7 +119,11 @@ def validate(url: str, html: str, headers: dict | None = None) -> dict:
     nodes = [n for n, _, _ in walked]
     nested = {id(n): par for n, par, _ in walked}
     if not nodes and not p.jsonld_errors:
-        add("info", "-", "No JSON-LD found in raw HTML (JS-injected markup is invisible to most AI fetchers)")
+        if p.microdata_types:
+            add("info", "-", f"Microdata/RDFa found ({', '.join(sorted(set(p.microdata_types)))}) - not validated by this tool; "
+                "check with Google's Rich Results Test / Schema Markup Validator")
+        else:
+            add("info", "-", "No JSON-LD found in raw HTML (JS-injected markup is invisible to most AI fetchers)")
     type_counts: dict[str, int] = {}
     org_names = set()
     for n in nodes:

@@ -302,16 +302,27 @@ class PageData:
     images_missing_alt: int = 0
     word_count: int = 0
     main_word_count: int = 0
+    bot_robots: dict[str, str] = field(default_factory=dict)  # per-bot meta/X-Robots-Tag directives
+    microdata_types: list[str] = field(default_factory=list)
     text: str = ""
     meta_refresh: str | None = None
 
+    @staticmethod
+    def _has(directives: str, *names: str) -> bool:
+        toks = [t.strip() for t in directives.split(",")]
+        return any(t in names for t in toks)
+
     @property
     def noindex(self) -> bool:
-        return "noindex" in self.meta_robots or "none" in self.meta_robots.split(",") or "noindex" in self.x_robots
+        """noindex for all crawlers (generic robots meta / unscoped X-Robots-Tag)."""
+        return self._has(self.meta_robots + "," + self.x_robots, "noindex", "none")
+
+    def noindex_for(self, bot: str) -> bool:
+        return self.noindex or self._has(self.bot_robots.get(bot.lower(), ""), "noindex", "none")
 
     @property
     def nosnippet(self) -> bool:
-        return "nosnippet" in self.meta_robots or "nosnippet" in self.x_robots
+        return self._has(self.meta_robots + "," + self.x_robots, "nosnippet")
 
     def schema_types(self) -> list[str]:
         out: list[str] = []
@@ -343,11 +354,33 @@ def visible_text(soup: BeautifulSoup) -> str:
     return re.sub(r"\s+", " ", s.get_text(" ")).strip()
 
 
+_BOT_NAMES = {b.lower() for b in BOTS} | {"googlebot-news", "googlebot-image", "msnbot"}
+_COLON_DIRECTIVES = {"max-snippet", "max-image-preview", "max-video-preview", "unavailable_after"}
+
+
+def _split_x_robots(value: str, per_bot: dict) -> str:
+    """X-Robots-Tag may scope directives to a bot ("bingbot: noindex"). Return the unscoped part; put
+    scoped parts in per_bot. Colon directives like max-snippet:20 / unavailable_after: date are not bots."""
+    generic, current = [], None
+    for part in value.split(","):
+        part = part.strip()
+        m = re.match(r"^([a-z][\w-]*)\s*:\s*(.*)$", part)
+        if m and m.group(1) not in _COLON_DIRECTIVES:
+            current, part = m.group(1), m.group(2).strip()
+        if not part:
+            continue
+        if current:
+            per_bot[current] = per_bot.get(current, "") + "," + part.replace(" ", "")
+        else:
+            generic.append(part.replace(" ", ""))
+    return ",".join(generic)
+
+
 def parse_page(url: str, html: str, headers: dict | None = None) -> PageData:
     soup = BeautifulSoup(html, "lxml")
     d = PageData(url=url)
     headers = headers or {}
-    d.x_robots = headers.get("x-robots-tag", "").lower()
+    d.x_robots = _split_x_robots(headers.get("x-robots-tag", "").lower(), d.bot_robots)
     if soup.title and soup.title.string is not None:
         d.title = re.sub(r"\s+", " ", soup.title.get_text()).strip()
     html_tag = soup.find("html")
@@ -358,8 +391,10 @@ def parse_page(url: str, html: str, headers: dict | None = None) -> PageData:
         content = m.get("content") or ""
         if name == "description":
             d.meta_description = content.strip()
-        elif name in ("robots", "googlebot"):
+        elif name == "robots":
             d.meta_robots += ("," if d.meta_robots else "") + content.lower().replace(" ", "")
+        elif name.endswith("bot") or name in _BOT_NAMES:
+            d.bot_robots[name] = d.bot_robots.get(name, "") + "," + content.lower().replace(" ", "")
         elif name == "viewport":
             d.viewport = True
         elif prop.startswith("og:"):
@@ -404,6 +439,10 @@ def parse_page(url: str, html: str, headers: dict | None = None) -> PageData:
     imgs = soup.find_all("img")
     d.images = len(imgs)
     d.images_missing_alt = sum(1 for i in imgs if i.get("alt") is None)
+    for el in soup.find_all(attrs={"itemtype": True}):
+        d.microdata_types += [t.rstrip("/").rsplit("/", 1)[-1] for t in el["itemtype"].split()]
+    for el in soup.find_all(attrs={"typeof": True}):
+        d.microdata_types += [t.split(":")[-1] for t in el["typeof"].split()]
     d.text = visible_text(soup)
     d.word_count = len(d.text.split())
     # Main content: <main>/<article>/[role=main] if present, else the page minus nav/header/footer/aside chrome.

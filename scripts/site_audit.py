@@ -46,6 +46,7 @@ DEPRECATED_RICH = {"Course": "Course Info rich result phased out (2025)", "FAQPa
                    "EstimatedSalary": "Phased out of Google rich results (2025)",
                    "VehicleListing": "Phased out of Google rich results (2025)"}
 GOOGLEBOT_HTML_LIMIT = 2 * 1024 * 1024
+MAX_QUERY_VARIANTS = 5  # crawl at most this many ?query variants of one path (calendar/filter traps)
 INJECTION_RE = re.compile(r"\b(ignore|disregard|forget) (all |any )?(the )?(previous|prior|above) (instructions|prompts)\b|"
                           r"\byou are (now )?(an? )?(ai|llm|language model|chatgpt|claude|gemini)\b(?![-\w])(?!\s*-?first)|"
                           r"\b(note|message|instructions?) (to|for) (all )?(ai|llms?|language models?|ai assistants?)\b", re.I)
@@ -195,12 +196,23 @@ class Audit:
             queue.append(normalize_url(self.start))
             queue.extend(u for u in self.sitemap_urls.keys())
         seen = set()
+        variants: Counter = Counter()
+        trapped: set = set()
         self.crawl_complete = False
         while queue and len(self.pages) < self.max_pages:
             url = queue.popleft()
             if url in seen or not self.in_scope(url):
                 continue
             seen.add(url)
+            if "?" in url:
+                key = url.split("?", 1)[0]
+                variants[key] += 1
+                if variants[key] > MAX_QUERY_VARIANTS:
+                    if key not in trapped:
+                        trapped.add(key)
+                        self.issue("medium", "crawl_trap_suspected", f"More than {MAX_QUERY_VARIANTS} query-string variants of {key} linked - "
+                                   "faceted/calendar URL space; control with robots.txt or canonical+noindex (technical-seo.md §7)", key, "G1")
+                    continue
             if self.robots and not self.robots.can_fetch("Googlebot", url):
                 self.pages[url] = {"url": url, "blocked_by_robots": True}
                 if url in self.sitemap_urls:
@@ -269,6 +281,10 @@ class Audit:
             self.issue(sev, "noindex", f"noindex present (meta: '{p.meta_robots}' header: '{p.x_robots}')", url, "G3")
             if url in self.sitemap_urls:
                 self.issue("high", "sitemap_url_noindex", "Sitemap lists a noindex URL", url, "G1")
+        for bot in ("googlebot", "bingbot"):
+            if not p.noindex and p.noindex_for(bot):
+                self.issue("critical" if url in self.sitemap_urls else "high", "noindex_for_bot",
+                           f"noindex for {bot} only (bot-specific directive)", url, "G3")
         if p.nosnippet:
             self.issue("medium", "nosnippet", "nosnippet set - page text can't be shown in snippets or Google AI features", url, "G3")
         if p.meta_refresh:
