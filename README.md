@@ -40,6 +40,8 @@ See [QUICKSTART.md](QUICKSTART.md) for a first full audit and [INSTALL.md](INSTA
 | `log_analyzer.py` | Server/CDN logs: bot activity, errors, spoofing, AI referrals |
 | `audit_content.py` | Single-page content heuristics (diagnostic only) |
 
+**No network access locally?** Run *Actions → Live audit → Run workflow* with your URL. It audits from GitHub's network, read-only and with polite delays.
+
 ## Reference library
 
 `references/`: gates, technical-seo, ai-crawlers, engines-and-submission, schema-catalog, keyword-research, content-answerability, offsite-entity, local-international, media, platforms, agent-readiness, playbooks (business types plus Wix / Shopify / WordPress / Next.js), decision-system, evaluation.

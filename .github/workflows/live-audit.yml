@@ -46,9 +46,14 @@ jobs:
           f = fetch(normalize_url("/sitemap.xml", url))
           if f.status == 200:
               kind, entries = parse_sitemap(f.body)
-              if kind == "sitemapindex" and entries:
-                  g = fetch(entries[0]["loc"]); kind, entries = parse_sitemap(g.body) if g.status == 200 else ("", [])
-              locs = [e["loc"] for e in entries]
+              locs = []
+              if kind == "sitemapindex":
+                  for child in entries[:6]:
+                      g = fetch(child["loc"])
+                      if g.status == 200:
+                          locs += [e["loc"] for e in parse_sitemap(g.body)[1]]
+              else:
+                  locs = [e["loc"] for e in entries]
               for key in ("/product", "/shop", "/category", "/blog", "/post"):
                   picks += [u for u in locs if key in u][:1]
           picks += os.environ.get("SAMPLES", "").split()

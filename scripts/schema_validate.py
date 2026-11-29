@@ -142,6 +142,8 @@ def validate(url: str, html: str, headers: dict | None = None) -> dict:
             is_nested = nested.get(id(n)) is not None and rk not in STANDALONE_WHEN_NESTED
             if not is_nested:
                 for rec in r["recommended"]:
+                    if rk == "Product" and rec == "image" and n.get("offers"):
+                        continue  # reported as an error below
                     if not has(n, rec):
                         add("warning", t, f"missing recommended '{rec}'")
             if rk == "Product" and n.get("offers") and not has(n, "image"):

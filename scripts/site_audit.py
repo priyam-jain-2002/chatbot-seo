@@ -264,7 +264,8 @@ class Audit:
         elif len(p.title) < 15:
             self.issue("low", "short_title", f"Very short title ({len(p.title)} chars): '{p.title}'", url, "G3")
         elif len(p.title) > 70:
-            self.issue("info", "long_title", f"Title {len(p.title)} chars - may be truncated in results", url, "G3")
+            self.issue("info", "long_title", "Title over 70 characters - may be truncated in results", url, "G3")
+            rec["title_length"] = len(p.title)
         if not p.meta_description:
             self.issue("low", "no_meta_description", "Missing meta description", url, "G3")
         if len(p.h1) == 0:
