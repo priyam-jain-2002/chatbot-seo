@@ -7,6 +7,22 @@ description: Audit, plan, implement and measure full search and AI visibility fo
 
 Make a website **discoverable, retrievable, answerable, trusted, actionable and measured** in classic search and in AI assistants. AI answer engines sit on top of search indexes and crawlers, so GEO starts with technical SEO. Google states that optimizing for its generative AI features "is still SEO". Never promise rankings, citations or revenue.
 
+## One-prompt mode (default when asked to "do SEO" / "check visibility" for a site)
+
+Finish in one pass. Don't stop to interview the user.
+1. `pip install -r requirements.txt`, then `python scripts/visibility_check.py <url> --out seo-report` (local preview: add `--site-url <production origin>`).
+2. Ask at most two business questions (the main conversion and the target market). If there's no answer, record them as UNKNOWN in `BUSINESS.md`.
+3. Deliver: the gate table from `GATE-REPORT.md`, `TOP-FIXES.md` explained in plain words, and ready-to-paste fixes (`generate.py`, `schema_generator.py`). If you have the code, fix it there (next section). End with what only the user can do (Search Console / Bing / GA4 setup, Business Profile, reviews) and when to re-check.
+4. If you can't run the tools (no shell, no network), say so and work **without the tools**: fetch `/robots.txt`, `/sitemap.xml` and 3–5 key pages, check them against `references/gates.md` by hand, and mark anything unverifiable UNKNOWN.
+
+## In a codebase (frontend repo open in the workspace)
+
+1. Find where SEO is generated: titles and meta, canonical, robots.txt, sitemap, JSON-LD, rendering mode (`references/playbooks.md` → "Where SEO lives in the code").
+2. Build and serve a **production** preview (not the dev server), then run `visibility_check.py http://localhost:<port>/ --site-url https://<production-domain>`.
+3. Fix findings in the **source** (layouts, metadata functions, sitemap/robots routes, schema components), never in built output. Keep changes minimal and on a branch.
+4. Rebuild and re-run until there are no critical or high findings. Report what changed and what's left UNKNOWN.
+5. Offer a CI step that runs the same command against the preview build with `--fail-on high`, so regressions fail the build. Never deploy, publish or change live data without the user's OK.
+
 ## Operating workflow
 
 1. **Context.** Read project instructions and existing decision files (`docs/discovery/` or similar). Capture the business in `BUSINESS.md`: audiences, markets, offers, conversion actions, constraints, baseline. Record missing evidence instead of guessing.

@@ -51,6 +51,22 @@ Verified against the Wix Help Center on 2026-11-29.
 - Check "Discourage search engines" is **off** in production. Use IndexNow through a plugin or the Bing plugin. Disable or noindex thin attachment, tag and author archives if they're unused.
 - Caching and security plugins (Wordfence, Cloudflare) can block bots. Run `bot_access.py`.
 
+### Where SEO lives in the code
+
+| Framework | Titles / meta / canonical | robots.txt | Sitemap | JSON-LD | Rendering to check |
+|---|---|---|---|---|---|
+| Next.js (App Router) | `metadata` / `generateMetadata` in `layout.tsx` / `page.tsx` (`alternates.canonical`, `metadataBase`) | `app/robots.ts` | `app/sitemap.ts` | `<script type="application/ld+json">` in a server component | SSG/ISR/SSR, not `"use client"`-only pages |
+| Next.js (Pages Router) | `next/head` per page, `_document`/`_app` | `public/robots.txt` or a route | `next-sitemap` or `pages/sitemap.xml.ts` | `next/head` script | `getStaticProps` / `getServerSideProps` |
+| Astro | `<head>` in `src/layouts/*.astro` (`Astro.site` for absolute URLs) | `public/robots.txt` or `src/pages/robots.txt.ts` | `@astrojs/sitemap` (needs `site` in `astro.config`) or an endpoint | `<script type="application/ld+json" set:html={JSON.stringify(...)}/>` in the layout/page | static or `output: "server"`; islands shouldn't hold primary content |
+| Nuxt | `useSeoMeta` / `useHead`, `nuxt.config` `app.head` | `@nuxtjs/robots` or `public/` | `@nuxtjs/sitemap` | `useHead({ script: [{ type: "application/ld+json" }] })` | SSR/SSG (`nuxi generate`), not `ssr: false` |
+| SvelteKit | `<svelte:head>` in `+page.svelte` / `+layout.svelte` | `static/robots.txt` | `src/routes/sitemap.xml/+server.ts` | `<svelte:head>` script | `prerender` / SSR, not `ssr = false` |
+| Remix / React Router | `meta` export per route | `public/` or a resource route | resource route | `meta` or route component script | SSR by default |
+| Gatsby | Head API (`export const Head`) | `gatsby-plugin-robots-txt` | `gatsby-plugin-sitemap` | Head API script | SSG |
+| Vite + React/Vue SPA | `react-helmet-async` / `@unhead` (client-only!) | `public/robots.txt` | build script | injected client-side (invisible to most AI fetchers) | **Needs prerendering or SSR**. A pure SPA fails G2 for AI fetchers. |
+| Wix headless / Shopify Hydrogen | Framework above + platform data | as framework | as framework, from the platform's catalogue API | as framework, from product data (price **and currency**, images) | as framework |
+
+Check `site` / `metadataBase` / base-URL config first: wrong or missing values produce relative or localhost canonicals and sitemap URLs.
+
 ### Next.js / React / Vue / other JS frameworks
 - Use SSR, SSG or ISR for indexable routes. Use the App Router `metadata` / `generateMetadata` for titles, canonicals and OG tags. Use `app/sitemap.ts` and `app/robots.ts` (or the framework equivalents) generated from the content source, with `lastmod` taken from content timestamps, not build time.
 - Render JSON-LD in a server component `<script type="application/ld+json">`.
