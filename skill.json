@@ -1,6 +1,6 @@
 {
   "name": "chatbot-seo",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "description": "Full search and AI visibility: technical SEO, GEO/AEO for AI assistants, structured data, AI-crawler access, local/international, off-site entity and measurement",
   "author": "Priyam Jain",
   "license": "MIT",
@@ -47,7 +47,8 @@
     "indexnow": "python scripts/indexnow.py",
     "logs": "python scripts/log_analyzer.py",
     "content": "python scripts/audit_content.py",
-    "test": "python -m pytest -q tests"
+    "test": "python -m pytest -q tests",
+    "check": "python scripts/visibility_check.py"
   },
   "dependencies": {
     "python": ">=3.10",

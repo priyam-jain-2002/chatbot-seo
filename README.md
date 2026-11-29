@@ -18,6 +18,8 @@ Discoverability → Retrievability → Answerability → Trust → Actionability
 git clone https://github.com/priyam-jain-2002/chatbot-seo.git && cd chatbot-seo
 pip install -r requirements.txt          # Python 3.10+
 
+python scripts/visibility_check.py https://www.example.com/            # one command: gate report + top fixes
+python scripts/visibility_check.py http://localhost:4321/ --site-url https://www.example.com   # your local preview build
 python scripts/site_audit.py https://www.example.com --max-pages 200 --out audit
 python scripts/bot_access.py https://www.example.com/ https://www.example.com/key-product
 python scripts/schema_validate.py https://www.example.com/key-product
@@ -31,6 +33,7 @@ See [QUICKSTART.md](QUICKSTART.md) for a first full audit and [INSTALL.md](INSTA
 
 | Script | Purpose |
 |---|---|
+| `visibility_check.py` | **Start here.** Runs everything, writes `GATE-REPORT.md` + `TOP-FIXES.md`. `--site-url` for local previews. CI-ready exit code. |
 | `site_audit.py` | Crawl and audit indexability, canonicals, sitemaps, hreflang, orphans, duplicates, JSON-LD, raw-HTML content, robots per bot. Optional rendered-vs-raw and Core Web Vitals. |
 | `bot_access.py` | Fetch pages as 14 search/AI bots vs a browser. Catches robots blocks, WAF challenges and missing content. |
 | `schema_validate.py` | JSON-LD vs Google requirements, value formats, visible-text match, deprecated types |

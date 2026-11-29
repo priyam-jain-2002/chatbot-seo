@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-11-29
+
+One prompt does the whole job, including inside a frontend codebase.
+
+### Added
+- `scripts/visibility_check.py`: one command. Runs bot checks, then the full audit, then a draft `GATE-REPORT.md` (automated gates scored from evidence; human-judged gates stay UNKNOWN; never PASS when inconclusive or when intent-dependent findings are unconfirmed), `TOP-FIXES.md` with a fix and reference per finding, and `visibility.json`. Exit code makes it a CI gate (#15, #17).
+- `site_audit.py --site-url`: dev/preview mode. Production canonicals, links, hreflang and sitemaps map onto `localhost`, and live-only checks are skipped (#14).
+- SKILL.md **One-prompt mode** (default deliverable, at most 2 questions, no-tools fallback) and **In a codebase** workflow (find SEO sources, audit a production preview, fix in source, re-run to zero critical/high, offer a CI gate). playbooks.md: "Where SEO lives in the code" for Next.js, Astro, Nuxt, SvelteKit, Remix, Gatsby, Vite SPA and Wix headless/Hydrogen (#16).
+- End-to-end suite on a real Astro 5 build with six planted defects (broken must fail and catch all six; fixed must pass), run in CI on every PR (#17).
+
+### Fixed
+- Short server-rendered pages are `thin_content` (medium, G6), not misdiagnosed as client-rendered (#17).
+
 ## [2.1.2] - 2026-11-29
 
 Failure-mode analysis fixes. Each was reproduced by a test before the fix.
