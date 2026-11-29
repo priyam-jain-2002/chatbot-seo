@@ -1,0 +1,25 @@
+---
+const { title, description, robots = "index,follow", jsonld = [] } = Astro.props;
+const canonical = new URL(Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/", Astro.site).href;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="robots" content={robots} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL("/og.jpg", Astro.site).href} />
+    {jsonld.map((j) => <script type="application/ld+json" set:html={JSON.stringify(j)} />)}
+  </head>
+  <body>
+    <header><nav><a href="/">Home</a> <a href="/shop">Shop</a> <a href="/about">About</a></nav></header>
+    <main><slot /></main>
+    <footer><p>Example Shop, 1 Example Road, Gurugram. Phone +91-00000-00000.</p></footer>
+  </body>
+</html>

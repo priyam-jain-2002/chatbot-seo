@@ -1,0 +1,8 @@
+[
+  {"slug": "nitrile-gloves-m", "name": "Nitrile Gloves, Size M, Box of 100", "price": 499, "image": "/img/gloves.jpg", "sku": "GLV-M-100",
+   "description": "Powder-free blue nitrile examination gloves, 4 mil, box of 100. Suitable for food handling, cleaning and light industrial work."},
+  {"slug": "hand-dryer-cm-108", "name": "Quick Dry Hand Dryer CM-108", "price": 9700, "image": "/img/dryer.jpg", "sku": "CM-108",
+   "description": "Wall-mounted automatic hand dryer with a 10-second dry time, 1800 W heater and ABS body for busy office washrooms."},
+  {"slug": "glass-cleaner-450ml", "name": "Glass Cleaner Spray, 450 ml", "price": 189, "image": "/img/glass.jpg", "sku": "GC-450",
+   "description": "Streak-free glass and mirror cleaner spray in a 450 ml trigger bottle, for offices, hotels and retail glass fronts."}
+]

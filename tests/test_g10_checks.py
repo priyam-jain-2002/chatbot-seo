@@ -53,3 +53,21 @@ def test_rate_limited_variant_is_not_a_finding(monkeypatch):
     au = site_audit.Audit(canon, 5, 0, True)
     au.check_host_variants()
     assert not any(i["code"] == "host_variant_not_redirected" for i in au.issues)
+
+
+def test_short_server_rendered_page_is_thin_content_not_js_problem(monkeypatch):
+    # Found by the e2e run: a 46-word server-rendered About page was misdiagnosed as client-rendered.
+    html = "<html lang='en'><head><title>About us page</title></head><body><main><h1>About</h1><p>" + "word " * 40 + "</p></main></body></html>"
+    monkeypatch.setattr(site_audit, "fetch", lambda u, *a, **k: fx(u, 200, body=html.encode()))
+    au = site_audit.Audit("https://e.com/", 5, 0, True)
+    au.audit_page("https://e.com/about")
+    codes = {i["code"] for i in au.issues}
+    assert "thin_content" in codes and "thin_raw_html" not in codes
+
+
+def test_empty_app_shell_is_js_problem(monkeypatch):
+    html = "<html lang='en'><head><title>App</title></head><body><div id='__next'></div><script src='/app.js'></script></body></html>"
+    monkeypatch.setattr(site_audit, "fetch", lambda u, *a, **k: fx(u, 200, body=html.encode()))
+    au = site_audit.Audit("https://e.com/", 5, 0, True)
+    au.audit_page("https://e.com/app")
+    assert any(i["code"] == "thin_raw_html" and i["severity"] == "high" for i in au.issues)

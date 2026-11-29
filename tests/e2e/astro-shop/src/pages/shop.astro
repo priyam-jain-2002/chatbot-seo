@@ -1,0 +1,9 @@
+---
+import Base from "../layouts/Base.astro";
+import products from "../data/products.json";
+---
+<Base title="Shop Facility Supplies Online | Example Shop" description="Browse gloves, hand dryers and cleaning supplies with prices in INR, GST invoices and next-day delivery in Gurugram.">
+  <h1>Shop the catalogue</h1>
+  <p>Every product below ships from our Gurugram warehouse. Prices include GST, and business accounts can order on credit terms after approval. Bulk orders of more than fifty units qualify for tiered pricing on request.</p>
+  <ul>{products.map((p) => <li><a href={`/products/${p.slug}`}>{p.name}</a> – ₹{p.price}</li>)}</ul>
+</Base>

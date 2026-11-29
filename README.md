@@ -57,6 +57,7 @@ It won't promise rankings, citations or revenue. It doesn't recommend doorway pa
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest -q tests        # offline fixture site; no network needed
+python tests/e2e/run_e2e.py --state broken && python tests/e2e/run_e2e.py --state fixed   # real Astro build (needs Node 22)
 ```
 
 ## License
