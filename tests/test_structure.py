@@ -59,3 +59,16 @@ def test_dependencies_have_upper_bounds():
 def test_live_audit_has_no_private_default_url():
     # FMEA #19: a public skill repo shouldn't hard-code one store as the default target.
     assert "quarksindustrials" not in (ROOT / ".github/workflows/live-audit.yml").read_text()
+
+
+def test_skill_defines_one_prompt_and_codebase_workflows():
+    s = (ROOT / "SKILL.md").read_text()
+    body = s.split("---", 2)[2]
+    assert "## One-prompt mode" in s and "## In a codebase" in s
+    for must in ("visibility_check.py", "--site-url", "source", "re-run", "TOP-FIXES.md", "without the tools"):
+        assert must in body, must
+    assert len(body.split()) < 1300, "SKILL.md must stay lean - move detail to references/"
+    pb = (ROOT / "references" / "playbooks.md").read_text()
+    assert "Where SEO lives in the code" in pb
+    for fw in ("Next.js", "Astro", "Nuxt", "SvelteKit", "Remix", "Gatsby", "Vite"):
+        assert fw in pb, fw
