@@ -1,0 +1,22 @@
+name: Debug JSON-LD
+on:
+  push:
+    branches: [ 'live-audit/debug' ]
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dump JSON-LD of one product page
+        run: |
+          sleep 30
+          curl -sS -A "Mozilla/5.0" https://www.quarksindustrials.com/products/hand-dryer-quick-dry-cm-108 -o p.html -w "%{http_code}\n"
+          python3 - <<'PY'
+          import re, json
+          h = open("p.html", encoding="utf-8", errors="replace").read()
+          for m in re.finditer(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', h, re.S):
+              try:
+                  print(json.dumps(json.loads(m.group(1)), indent=1, ensure_ascii=False)[:6000]); print("-----")
+              except Exception as e:
+                  print("BAD", e, m.group(1)[:500])
+          i = h.find("₹"); print("visible price context:", re.sub(r"<[^>]+>", " ", h[i-300:i+200]) if i > 0 else "no ₹ found")
+          PY
