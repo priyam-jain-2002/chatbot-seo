@@ -62,6 +62,7 @@ class Audit:
         self.delay = delay
         self.sitemap_only = sitemap_only
         self.include_subdomains = include_subdomains
+        self.site_url: str | None = None  # dev mode: production origin whose URLs map onto the local server
         self.pages: dict[str, dict] = {}
         self.issues: list[dict] = []
         self.inlinks: dict[str, set] = defaultdict(set)
@@ -79,6 +80,15 @@ class Audit:
     def _looks_rate_limited(f) -> bool:
         return f.status in (429, 503) and ("retry-after" in f.headers or "cf-ray" in f.headers
                                            or f.headers.get("server", "").lower().startswith(("cloudflare", "pepyaka", "akamai")) or f.status == 429)
+
+    def to_local(self, url: str | None) -> str | None:
+        """Dev mode: rewrite a production URL (any www/apex, http/https variant) onto the local origin."""
+        if not url or not self.site_url:
+            return url
+        if same_site(url, self.site_url):
+            lp, up = urlparse(self.start), urlparse(url)
+            return normalize_url(f"{lp.scheme}://{lp.netloc}{up.path or '/'}" + (f"?{up.query}" if up.query else ""))
+        return url
 
     def in_scope(self, url: str) -> bool:
         if self.include_subdomains:
@@ -166,13 +176,13 @@ class Audit:
                 continue
             if kind == "sitemapindex":
                 for e in entries:
-                    queue.append(e["loc"])
+                    queue.append(self.to_local(e["loc"]))
                 continue
             if len(entries) > 50000:
                 self.issue("high", "sitemap_too_many_urls", f"{len(entries)} URLs (max 50,000 per file)", sm, "G1")
             lastmods = Counter()
             for e in entries:
-                loc = normalize_url(e["loc"])
+                loc = self.to_local(normalize_url(e["loc"]))
                 if not loc:
                     self.issue("medium", "sitemap_bad_loc", f"Invalid <loc>: {e['loc'][:120]}", sm, "G1")
                     continue
@@ -267,6 +277,11 @@ class Audit:
         if len(f.body) > GOOGLEBOT_HTML_LIMIT:
             self.issue("high", "html_over_2mb", f"HTML is {len(f.body)/1048576:.1f} MB; Googlebot reads only the first 2 MB", url, "G2")
         p = parse_page(f.final_url, f.text, f.headers)
+        if self.site_url:
+            p.links = [self.to_local(l) for l in p.links]
+            p.canonicals = [self.to_local(c) for c in p.canonicals]
+            p.canonical = p.canonicals[0] if p.canonicals else None
+            p.hreflang = {k: self.to_local(v) for k, v in p.hreflang.items()}
         rec.update({
             "title": p.title, "meta_description": p.meta_description, "canonical": p.canonical,
             "meta_robots": p.meta_robots, "x_robots": p.x_robots, "h1": p.h1, "lang": p.lang,
@@ -486,6 +501,7 @@ class Audit:
         return {"start": self.start, "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "pages_crawled": len(self.pages), "sitemap_urls": len(self.sitemap_urls),
                 "sitemap_files": self.sitemap_files,
+                "dev_mode": {"site_url": self.site_url, "local": normalize_url("/", self.start)} if self.site_url else None,
                 "robots": {"status": self.robots.status if self.robots else None,
                            "sitemaps": self.robots.sitemaps if self.robots else [],
                            "verdicts": {b: self.robots.can_fetch(b, normalize_url("/", self.start)) for b in list(BOTS) + ["Google-Extended", "Applebot-Extended"]} if self.robots else {}},
@@ -496,6 +512,8 @@ class Audit:
 
 def to_markdown(rep: dict) -> str:
     lines = [f"# Site audit: {rep['start']}", "", f"Generated {rep['generated']}. Pages crawled: {rep['pages_crawled']}. Sitemap URLs: {rep['sitemap_urls']}.", ""]
+    if rep.get("dev_mode"):
+        lines += [f"> **Dev mode:** production URLs ({rep['dev_mode']['site_url']}) mapped onto {rep['dev_mode']['local']}; live-only checks skipped.", ""]
     if rep.get("inconclusive"):
         lines += [f"> **INCONCLUSIVE:** {rep['inconclusive']}", ""]
     s = rep["summary"]
@@ -522,6 +540,8 @@ def main(argv=None) -> int:
     ap.add_argument("--delay", type=float, default=0.5, help="Seconds between requests (be polite)")
     ap.add_argument("--sitemap-only", action="store_true", help="Audit only sitemap URLs, don't follow links")
     ap.add_argument("--include-subdomains", action="store_true")
+    ap.add_argument("--site-url", help="Dev/preview mode: production origin (e.g. https://www.example.com). Its URLs in "
+                    "canonicals, links, hreflang and sitemaps are mapped onto the local server; live-only checks are skipped")
     ap.add_argument("--compare-rendered", action="store_true", help="Compare raw vs rendered DOM (playwright)")
     ap.add_argument("--psi", action="store_true", help="Fetch PageSpeed Insights for top pages")
     ap.add_argument("--out", default=None, help="Write <out>.json and <out>.md")
@@ -536,8 +556,12 @@ def main(argv=None) -> int:
     au = Audit(home if is_sitemap else start, a.max_pages, a.delay, a.sitemap_only or is_sitemap, a.include_subdomains)
     au.check_robots()
     au.check_soft_404()
-    au.check_host_variants()
+    if a.site_url:
+        au.site_url = normalize_url(a.site_url)
+    else:
+        au.check_host_variants()  # live-only: http/https and www/apex redirects
     seeds = [start] if is_sitemap else (au.robots.sitemaps if au.robots and au.robots.sitemaps else [normalize_url("/sitemap.xml", start)])
+    seeds = [au.to_local(u) for u in seeds]
     au.load_sitemaps(seeds)
     au.crawl()
     au.site_checks()

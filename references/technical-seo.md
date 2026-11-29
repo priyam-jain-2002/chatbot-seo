@@ -91,6 +91,7 @@ Rules from Google's sitemap documentation:
 - Don't put critical content behind interaction (tabs that load on click, "load more", infinite scroll without paginated URLs, cookie walls).
 - Make each view addressable by its own URL with the History API. Never use hash-routing (`/#/page`) for indexable content.
 - Soft-404 risk: SPAs often return 200 for missing routes. Return a real 404 status from the server, or at least add `noindex` on the client.
+- Test locally before deploying: build and serve a production preview, then run `python scripts/site_audit.py http://localhost:4321/ --site-url https://www.example.com` (dev mode maps your production canonicals, links and sitemap URLs onto the local server).
 - Test: `curl` the URL and grep for the H1, main copy, canonical and JSON-LD. If they're missing from the raw HTML, treat AI retrieval as FAIL until proven otherwise.
 
 ## 7. Site architecture and internal linking
