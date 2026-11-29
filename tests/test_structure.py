@@ -45,3 +45,17 @@ def test_templates_exist_and_csv_headers():
     assert {"surface", "prompt", "repeat", "brand_mentioned", "our_url_cited", "facts_correct"} <= set(hdr)
     hdr = next(csv.reader((ROOT / "templates" / "QUERY-MAP.csv").open()))
     assert {"query", "intent", "canonical_url", "required_facts"} <= set(hdr)
+
+
+def test_dependencies_have_upper_bounds():
+    # FMEA #18: an unbounded major release could silently break the tools.
+    for f in ("requirements.txt", "requirements-dev.txt"):
+        for line in (ROOT / f).read_text().splitlines():
+            line = line.split("#")[0].strip()
+            if line and not line.startswith("-r"):
+                assert "<" in line, f"{f}: {line} has no upper bound"
+
+
+def test_live_audit_has_no_private_default_url():
+    # FMEA #19: a public skill repo shouldn't hard-code one store as the default target.
+    assert "quarksindustrials" not in (ROOT / ".github/workflows/live-audit.yml").read_text()

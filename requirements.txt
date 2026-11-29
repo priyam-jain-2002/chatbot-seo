@@ -1,5 +1,5 @@
-requests>=2.25.0
-beautifulsoup4>=4.9.0
-lxml>=4.6.0
+requests>=2.25.0,<3
+beautifulsoup4>=4.9.0,<5
+lxml>=4.6.0,<7
 # optional: rendered-vs-raw comparison in site_audit.py --compare-rendered
 # playwright>=1.40  (then: playwright install chromium)

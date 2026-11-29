@@ -8,7 +8,6 @@ on:
       url:
         description: Site home URL
         required: true
-        default: https://www.quarksindustrials.com/
       max_pages:
         description: Max pages to crawl
         default: '40'
@@ -23,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      URL: ${{ github.event.inputs.url || 'https://www.quarksindustrials.com/' }}
+      URL: ${{ github.event.inputs.url || vars.LIVE_AUDIT_URL }}
       MAX_PAGES: ${{ github.event.inputs.max_pages || '40' }}
       SAMPLES: ${{ github.event.inputs.sample_urls || '' }}
     steps:
@@ -31,6 +30,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Require a target URL
+        run: '[ -n "$URL" ] || { echo "::error::Set the url input, or the LIVE_AUDIT_URL repository variable for push runs"; exit 1; }'
       - name: Install
         run: |
           pip install -r requirements.txt playwright
