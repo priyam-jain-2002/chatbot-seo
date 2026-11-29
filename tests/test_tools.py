@@ -206,3 +206,12 @@ def test_live_quarks_product_markup_regression():
 
 def test_report_groups_repeated_findings(audit):
     assert "| Pages |" in audit["_md"]
+
+
+def test_ua_block_is_reported_as_ambiguous_not_proven(site):
+    # FMEA #7: a WAF that verifies bots by IP blocks *spoofed* UAs; the real crawler may be fine.
+    robots = RobotsTxt.fetch_for(site + "/")
+    res = bot_access.check_url(site + "/products/gloves", ["Claude-SearchBot"], robots, pause=0)
+    probs = " ".join(res["bots"]["Claude-SearchBot"]["problems"])
+    assert probs                                     # still flagged - a real block must not be hidden
+    assert "spoof" in probs and ("logs" in probs or "verify" in probs)

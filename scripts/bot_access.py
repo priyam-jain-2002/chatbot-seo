@@ -89,6 +89,10 @@ def check_url(url: str, bots: list[str], robots: RobotsTxt, pause: float = 1.0) 
             problems.append("JSON-LD missing")
         if r.get("final_url") != base.get("final_url"):
             problems.append(f"redirected to {r.get('final_url')}")
+        if r["status"] in (401, 403, 429, 503) or r.get("challenge"):
+            # Spoofed UA from a non-vendor IP: WAFs that verify bots by IP block it even when the real bot is allowed.
+            problems.append("UA blocked - real block OR WAF spoof protection; verify real-bot hits in server/CDN logs "
+                            "(log_analyzer.py) or the vendor's URL Inspection before changing anything")
         r["problems"] = problems
         r["role"] = BOTS[b]["role"]
         out["bots"][b] = r
