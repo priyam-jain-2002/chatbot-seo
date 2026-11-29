@@ -35,36 +35,34 @@ jobs:
         run: |
           pip install -r requirements.txt playwright
           python -m playwright install --with-deps chromium
-      - name: Bot access (home, before crawling)
+      - name: Pick sample URLs from sitemap (1-2 requests)
         run: |
           mkdir -p out
-          sleep 20
-          python scripts/bot_access.py "$URL" --pause 2 --json out/bot_access_home.json | tee out/bot_access_home.txt || true
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, "scripts")
+          from seo_lib import fetch, parse_sitemap, normalize_url
+          url = os.environ["URL"]; picks = [url]
+          f = fetch(normalize_url("/sitemap.xml", url))
+          if f.status == 200:
+              kind, entries = parse_sitemap(f.body)
+              if kind == "sitemapindex" and entries:
+                  g = fetch(entries[0]["loc"]); kind, entries = parse_sitemap(g.body) if g.status == 200 else ("", [])
+              locs = [e["loc"] for e in entries]
+              for key in ("/product", "/shop", "/category", "/blog", "/post"):
+                  picks += [u for u in locs if key in u][:1]
+          picks += os.environ.get("SAMPLES", "").split()
+          picks = list(dict.fromkeys(picks))[:4]
+          open("out/samples.txt", "w").write("\n".join(picks) + "\n"); print("\n".join(picks))
+          PY
+      - name: Bot access on samples (before crawling, while not rate-limited)
+        run: python scripts/bot_access.py --urls out/samples.txt --bots search --pause 4 --json out/bot_access.json | tee out/bot_access.txt || true
       - name: Site audit (raw + rendered + PSI)
         run: |
           python scripts/site_audit.py "$URL" --max-pages "$MAX_PAGES" --delay 8 \
             --compare-rendered --out out/site_audit || true
           cat out/site_audit.md
           python -c "import json;r=json.load(open('out/site_audit.json'));[print(json.dumps({k:p.get(k) for k in ('url','status','word_count','rendered_word_count','schema_types','schema_errors','schema_warnings')})) for p in r['pages']]"
-      - name: Pick sample URLs (home + first product/category/blog pages found)
-        run: |
-          python - <<'PY'
-          import json, os
-          rep = json.load(open("out/site_audit.json"))
-          urls = [p["url"] for p in rep["pages"] if p.get("status") == 200 and p.get("title")]
-          pick = [os.environ["URL"]]
-          for key in ("/product", "/shop", "/category", "/blog", "/post", "/contact", "/about"):
-              pick += [u for u in urls if key in u][:2]
-          pick += os.environ.get("SAMPLES", "").split()
-          pick = list(dict.fromkeys(pick))[:12]
-          open("out/samples.txt", "w").write("\n".join(pick) + "\n")
-          print("\n".join(pick))
-          PY
-      - name: Bot access (sample pages)
-        run: |
-          sleep 180
-          head -3 out/samples.txt > out/samples3.txt
-          python scripts/bot_access.py --urls out/samples3.txt --bots search --pause 4 --json out/bot_access.json | tee out/bot_access.txt || true
       - name: Raw files
         run: |
           curl -sS -A "Mozilla/5.0" "${URL%/}/robots.txt" -o out/robots.txt -w "robots %{http_code}\n" || true; cat out/robots.txt

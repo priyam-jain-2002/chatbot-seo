@@ -456,9 +456,15 @@ def to_markdown(rep: dict) -> str:
     lines += ["", "## robots.txt verdicts (home page)", "", "| Bot | Allowed |", "|---|---|"]
     for b, ok in rep["robots"]["verdicts"].items():
         lines.append(f"| {b} | {'yes' if ok else '**NO**'} |")
-    lines += ["", "## Issues", "", "| Severity | Gate | Code | URL | Detail |", "|---|---|---|---|---|"]
+    # Group identical findings that repeat across pages (template-level issues) into one row.
+    groups: dict = {}
     for i in rep["issues"]:
-        lines.append(f"| {i['severity']} | {i['gate'] or ''} | {i['code']} | {i['url'] or ''} | {i['message'].replace('|', '/')} |")
+        groups.setdefault((i["severity"], i["gate"], i["code"], i["message"]), []).append(i["url"])
+    lines += ["", "## Issues", "", "Identical findings on several pages are grouped - usually one template fix.", "",
+              "| Severity | Gate | Code | Pages | Detail | Example URLs |", "|---|---|---|---|---|---|"]
+    for (sev, gate, code, msg), urls in sorted(groups.items(), key=lambda kv: (SEV_ORDER[kv[0][0]], -len(kv[1]), kv[0][2])):
+        ex = ", ".join(u for u in urls[:3] if u) + (f" (+{len(urls) - 3} more)" if len(urls) > 3 else "")
+        lines.append(f"| {sev} | {gate or ''} | {code} | {len(urls)} | {msg.replace('|', '/')} | {ex} |")
     return "\n".join(lines) + "\n"
 
 

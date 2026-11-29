@@ -58,6 +58,29 @@ AVAILABILITY = {"InStock", "OutOfStock", "PreOrder", "BackOrder", "Discontinued"
                 "OnlineOnly", "PreSale", "SoldOut", "MadeToOrder", "Reserved"}
 
 
+def walk(data, parent: str | None = None, key: str | None = None):
+    """Yield (node, parent_type, key_in_parent) for every typed node."""
+    if isinstance(data, list):
+        for x in data:
+            yield from walk(x, parent, key)
+    elif isinstance(data, dict):
+        t = data.get("@type")
+        here = parent
+        if t:
+            yield data, parent, key
+            here = (t[0] if isinstance(t, list) else t)
+        for k, v in data.items():
+            if k == "@graph":
+                yield from walk(v, None, None)
+            elif isinstance(v, (dict, list)):
+                yield from walk(v, here, k)
+
+
+# Nested entities that are just references/attributes (founder, author, seller, address...) are not
+# standalone rich-result candidates: check required props only, skip "recommended" noise.
+STANDALONE_WHEN_NESTED = {"Offer", "AggregateOffer", "AggregateRating", "MerchantReturnPolicy", "Review"}
+
+
 def types_of(node) -> list[str]:
     t = node.get("@type", [])
     return t if isinstance(t, list) else [t]
@@ -92,7 +115,9 @@ def validate(url: str, html: str, headers: dict | None = None) -> dict:
     add = lambda sev, t, msg: findings.append({"severity": sev, "type": t, "message": msg})
     for e in p.jsonld_errors:
         add("error", "-", e)
-    nodes = list(iter_jsonld_nodes(p.jsonld))
+    walked = list(walk(p.jsonld))
+    nodes = [n for n, _, _ in walked]
+    nested = {id(n): par for n, par, _ in walked}
     if not nodes and not p.jsonld_errors:
         add("info", "-", "No JSON-LD found in raw HTML (JS-injected markup is invisible to most AI fetchers)")
     type_counts: dict[str, int] = {}
@@ -114,9 +139,13 @@ def validate(url: str, html: str, headers: dict | None = None) -> dict:
             for group in r.get("one_of", []):
                 if not any(has(n, g) for g in group):
                     add("error", t, f"needs one of {group}")
-            for rec in r["recommended"]:
-                if not has(n, rec):
-                    add("warning", t, f"missing recommended '{rec}'")
+            is_nested = nested.get(id(n)) is not None and rk not in STANDALONE_WHEN_NESTED
+            if not is_nested:
+                for rec in r["recommended"]:
+                    if not has(n, rec):
+                        add("warning", t, f"missing recommended '{rec}'")
+            if rk == "Product" and n.get("offers") and not has(n, "image"):
+                add("error", t, "missing 'image' - required for Google merchant listings when offers are present")
             # value checks
             if rk == "Offer":
                 price = n.get("price")

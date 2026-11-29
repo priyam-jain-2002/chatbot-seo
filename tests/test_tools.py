@@ -188,3 +188,21 @@ def test_schema_rules_run_inside_crawl(audit):
     c = codes(audit, "/products/gloves")
     assert "schema_error" in c                         # bad price/currency/availability from schema_validate rules
     assert "jsonld_invalid" in c and "deprecated_rich_type" in c
+
+
+def test_live_quarks_product_markup_regression():
+    # Real Product JSON-LD seen on a live Wix-headless store (2026-11-29): price without currency, no image.
+    html = """<html><body><h1>CMR Quick Dry Hand Dryer CM-108</h1><p>Price ₹9,700</p>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":["Organization","OnlineStore"],"name":"Quarks","url":"https://q.example",
+      "founder":{"@type":"Person","name":"A","sameAs":"https://www.linkedin.com/in/x"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org/","@type":"Product","name":"CMR Quick Dry Hand Dryer CM-108","brand":{"@type":"Brand","name":"CMR"},
+      "offers":{"@type":"Offer","url":"https://q.example/p","price":"9700","availability":"https://schema.org/InStock"}}</script></body></html>"""
+    r = schema_validate.validate("https://q.example/p", html)
+    msgs = [f"{f['severity']}:{f['type']}:{f['message']}" for f in r["findings"]]
+    assert any("Offer" in m and "priceCurrency" in m and m.startswith("error") for m in msgs)
+    assert any("image" in m and "merchant listings" in m and m.startswith("error") for m in msgs)
+    assert not any(":Person:" in m for m in msgs)  # nested founder is not a standalone profile
+
+
+def test_report_groups_repeated_findings(audit):
+    assert "| Pages |" in audit["_md"]
