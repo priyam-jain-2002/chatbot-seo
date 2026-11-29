@@ -26,6 +26,7 @@ import argparse
 import json
 import os
 import re
+import secrets
 import sys
 import time
 from collections import Counter, defaultdict, deque
@@ -113,6 +114,28 @@ class Audit:
                 self.issue("info", "content_signals", f"Content-Signal present: {self.robots.content_signals}", f.url, "G2")
             if "# BEGIN Cloudflare Managed content" in f.text:
                 self.issue("medium", "cloudflare_managed_robots", "Cloudflare managed robots.txt is prepending rules - review them against the AI-crawler ADR", f.url, "G2")
+
+    # ------------------------------------------------------- G10 host checks
+    def check_soft_404(self):
+        probe = normalize_url(f"/this-page-should-not-exist-{secrets.token_hex(6)}", self.start)
+        f = fetch(probe, retries=0)
+        if f.status == 200 and "html" in f.content_type:
+            self.issue("high", "soft_404", "A made-up URL returns 200 - missing pages are soft 404s (return a real 404/410)", probe, "G10")
+
+    def check_host_variants(self):
+        f = fetch(self.start, retries=0)
+        canonical = normalize_url(f.final_url) if f.status else normalize_url(self.start)
+        p = urlparse(canonical)
+        host = p.hostname or ""
+        bare = host[4:] if host.startswith("www.") else host
+        variants = {f"{sch}://{h}/" for sch in ("http", "https") for h in (bare, "www." + bare)} - {canonical}
+        for v in sorted(variants):
+            r = fetch(v, retries=0, timeout=10)
+            if r.status is None or r.status in (429, 503):
+                continue  # not served at all (fine) or rate-limited (inconclusive)
+            if normalize_url(r.final_url) != canonical:
+                self.issue("medium", "host_variant_not_redirected",
+                           f"Serves {r.status} at {normalize_url(r.final_url)} instead of redirecting to {canonical} (duplicate hosts)", v, "G10")
 
     # ---------------------------------------------------------------- sitemaps
     def load_sitemaps(self, seeds: list[str]):
@@ -287,8 +310,8 @@ class Audit:
         if p.hreflang and final not in p.hreflang.values():
             self.issue("medium", "hreflang_no_self", "hreflang set does not include a self-reference", url, "G3")
         # content in raw HTML
-        if p.word_count < 50:
-            self.issue("high", "thin_raw_html", f"Only {p.word_count} words in raw HTML - content may be client-rendered (invisible to most AI fetchers)", url, "G2")
+        if p.main_word_count < 50:
+            self.issue("high", "thin_raw_html", f"Only {p.main_word_count} words of main content in raw HTML ({p.word_count} incl. nav/footer) - content may be client-rendered (invisible to most AI fetchers)", url, "G2")
         m = INJECTION_RE.search(" ".join(filter(None, [p.title, p.meta_description, p.text])))
         if m:
             self.issue("high", "possible_prompt_injection",
@@ -496,6 +519,8 @@ def main(argv=None) -> int:
     home = normalize_url("/", start)
     au = Audit(home if is_sitemap else start, a.max_pages, a.delay, a.sitemap_only or is_sitemap, a.include_subdomains)
     au.check_robots()
+    au.check_soft_404()
+    au.check_host_variants()
     seeds = [start] if is_sitemap else (au.robots.sitemaps if au.robots and au.robots.sitemaps else [normalize_url("/sitemap.xml", start)])
     au.load_sitemaps(seeds)
     au.crawl()
