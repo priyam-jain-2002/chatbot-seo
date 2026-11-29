@@ -61,10 +61,17 @@ class Audit:
         self.sitemap_urls: dict[str, dict] = {}
         self.sitemap_files: list[dict] = []
         self.robots: RobotsTxt | None = None
+        self.rate_limited: list[str] = []
+        self.inconclusive: str | None = None
 
     # ------------------------------------------------------------------ utils
     def issue(self, severity: str, code: str, msg: str, url: str | None = None, gate: str | None = None):
         self.issues.append({"severity": severity, "code": code, "message": msg, "url": url, "gate": gate})
+
+    @staticmethod
+    def _looks_rate_limited(f) -> bool:
+        return f.status in (429, 503) and ("retry-after" in f.headers or "cf-ray" in f.headers
+                                           or f.headers.get("server", "").lower().startswith(("cloudflare", "pepyaka", "akamai")) or f.status == 429)
 
     def in_scope(self, url: str) -> bool:
         if self.include_subdomains:
@@ -79,7 +86,10 @@ class Audit:
         f = self.robots.fetched  # type: ignore[attr-defined]
         if f.status is None:
             self.issue("critical", "robots_unreachable", f"robots.txt unreachable ({f.error}); Google treats this like a full disallow", f.url, "G1")
-        elif f.status >= 500:
+        elif f.status in (429, 503) and self._looks_rate_limited(f):
+            self.rate_limited.append(f.url)
+            self.issue("info", "robots_rate_limited", f"robots.txt returned {f.status} to the auditor (rate limit/bot protection on this IP); verdicts are inconclusive - re-check from another network or in Search Console", f.url, "G1")
+        elif f.status >= 500 or f.status == 429:
             self.issue("critical", "robots_5xx", f"robots.txt returns {f.status}; Google pauses crawling the site", f.url, "G1")
         elif f.status >= 400:
             self.issue("low", "robots_missing", f"robots.txt returns {f.status} (treated as allow-all; add one with a Sitemap line)", f.url, "G1")
@@ -110,6 +120,10 @@ class Audit:
             f = fetch(sm, timeout=30, max_bytes=60_000_000)
             rec = {"url": sm, "status": f.status, "kind": None, "count": 0}
             self.sitemap_files.append(rec)
+            if f.status in (429, 503) and self._looks_rate_limited(f):
+                self.rate_limited.append(sm)
+                self.issue("info", "sitemap_rate_limited", f"Sitemap returned {f.status} to the auditor (rate limited) - inconclusive", sm, "G1")
+                continue
             if f.status != 200:
                 self.issue("high", "sitemap_unreachable", f"Sitemap returns {f.status or f.error}", sm, "G1")
                 continue
@@ -164,6 +178,18 @@ class Audit:
                     self.issue("high", "sitemap_url_blocked", "URL in sitemap is disallowed for Googlebot in robots.txt", url, "G1")
                 continue
             page = self.audit_page(url)
+            if page.get("rate_limited"):
+                streak = getattr(self, "_streak", 0) + 1
+                self._streak = streak
+                self.delay = min(max(self.delay * 2, 1.0), 15.0)
+                if streak >= 5:
+                    self.inconclusive = (f"Stopped after {streak} consecutive 429/503 responses (auditor IP rate-limited). "
+                                         f"{len(self.pages) - len(self.rate_limited)} pages audited. Re-run later, slower (--delay), "
+                                         "or from another network; real search bots on verified IPs are usually treated differently.")
+                    break
+                time.sleep(self.delay)
+                continue
+            self._streak = 0
             if not self.sitemap_only:
                 for link in page.get("internal_links", []):
                     self.inlinks[link].add(url)
@@ -186,6 +212,10 @@ class Audit:
                 self.issue("low", "temporary_redirect", "Temporary redirect in chain - use 301/308 for permanent moves", url, "G3")
             if url in self.sitemap_urls:
                 self.issue("medium", "sitemap_url_redirects", f"Sitemap lists a redirecting URL -> {f.final_url}", url, "G1")
+        if f.status in (429, 503) and self._looks_rate_limited(f):
+            rec["rate_limited"] = True
+            self.rate_limited.append(url)
+            return rec
         if f.status >= 400:
             sev = "high" if url in self.sitemap_urls or self.inlinks.get(url) else "medium"
             self.issue(sev, f"http_{f.status}", f"Returns {f.status}", url, "G3")
@@ -296,11 +326,11 @@ class Audit:
                 if tgt.get("status") and (tgt["status"] >= 300 or tgt.get("redirects")):
                     self.issue("high", "canonical_target_bad", f"Canonical target {c} returns {tgt['status']} / redirects", r["url"], "G3")
         # orphans: in sitemap, crawled as 200 HTML, but no internal inlinks
-        if not self.sitemap_only:
+        if not self.sitemap_only and not self.rate_limited:
             for u in self.sitemap_urls:
                 if u in self.pages and self.pages[u].get("status") == 200 and not self.inlinks.get(u) and u != normalize_url(self.start):
                     self.issue("medium", "orphan_page", "In sitemap but not linked from any crawled page", u, "G1")
-        if not self.sitemap_urls:
+        if not self.sitemap_urls and not self.rate_limited:
             self.issue("high", "no_sitemap_urls", "No sitemap URLs found (robots.txt Sitemap: or /sitemap.xml)", self.start, "G1")
 
     # --------------------------------------------------------------- optional
@@ -385,11 +415,15 @@ class Audit:
                 "robots": {"status": self.robots.status if self.robots else None,
                            "sitemaps": self.robots.sitemaps if self.robots else [],
                            "verdicts": {b: self.robots.can_fetch(b, normalize_url("/", self.start)) for b in list(BOTS) + ["Google-Extended", "Applebot-Extended"]} if self.robots else {}},
+                "inconclusive": self.inconclusive or (f"{len(self.rate_limited)} requests were rate-limited (429/503); affected checks are incomplete" if self.rate_limited else None),
+                "rate_limited_urls": self.rate_limited,
                 "summary": dict(counts), "issues": self.issues, "pages": list(self.pages.values())}
 
 
 def to_markdown(rep: dict) -> str:
     lines = [f"# Site audit: {rep['start']}", "", f"Generated {rep['generated']}. Pages crawled: {rep['pages_crawled']}. Sitemap URLs: {rep['sitemap_urls']}.", ""]
+    if rep.get("inconclusive"):
+        lines += [f"> **INCONCLUSIVE:** {rep['inconclusive']}", ""]
     s = rep["summary"]
     lines.append("**Issues:** " + ", ".join(f"{k}: {s.get(k, 0)}" for k in SEV_ORDER) + "")
     lines += ["", "## robots.txt verdicts (home page)", "", "| Bot | Allowed |", "|---|---|"]

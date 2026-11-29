@@ -22,6 +22,7 @@ import argparse
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -54,10 +55,20 @@ def summarize(f):
     return rec
 
 
-def check_url(url: str, bots: list[str], robots: RobotsTxt) -> dict:
+def check_url(url: str, bots: list[str], robots: RobotsTxt, pause: float = 1.0) -> dict:
     base = summarize(fetch(url, BROWSER_UA))
     out = {"url": url, "browser": base, "bots": {}}
+    if base["status"] is None or base["status"] in (429, 503) or base.get("challenge"):
+        out["inconclusive"] = (f"browser baseline got {base['status'] or base.get('error')}"
+                               f"{' (' + base['challenge'] + ')' if base.get('challenge') else ''}: this network is rate-limited or "
+                               "challenged, so per-bot results can't be compared. Re-run later / slower / from another network.")
+        for b in bots:
+            out["bots"][b] = {"robots_allowed": robots.can_fetch(b, url), "robots_group": robots.group_for(b),
+                              "role": BOTS[b]["role"], "status": None, "problems": [] if robots.can_fetch(b, url) else ["disallowed by robots.txt"]}
+        out["token_only"] = {t: robots.can_fetch(t, url) for t in TOKEN_ONLY}
+        return out
     for b in bots:
+        time.sleep(pause)
         r = summarize(fetch(url, BOTS[b]["ua"]))
         r["robots_allowed"] = robots.can_fetch(b, url)
         r["robots_group"] = robots.group_for(b)
@@ -89,6 +100,7 @@ def main(argv=None) -> int:
     ap.add_argument("--urls", dest="url_file", help="File with one URL per line")
     ap.add_argument("--bots", default="all", help="all | search | comma list of tokens")
     ap.add_argument("--json", help="Write JSON results here")
+    ap.add_argument("--pause", type=float, default=1.0, help="Seconds between requests (avoid tripping rate limits)")
     a = ap.parse_args(argv)
     urls = list(a.urls)
     if a.url_file:
@@ -110,12 +122,14 @@ def main(argv=None) -> int:
     for u in urls:
         host = re.match(r"https?://[^/]+", u).group(0)
         robots = robots_cache.setdefault(host, RobotsTxt.fetch_for(u))
-        res = check_url(u, bots, robots)
+        res = check_url(u, bots, robots, a.pause)
         results.append(res)
         b = res["browser"]
         print(f"\n{u}\n  browser: {b['status']} {b.get('words', '-')} words, h1={b.get('h1')}, jsonld={b.get('jsonld')}, canonical={b.get('canonical')}")
-        if b.get("challenge"):
-            print(f"  !! browser fetch itself looks challenged: {b['challenge']}")
+        if res.get("inconclusive"):
+            print(f"  !! INCONCLUSIVE: {res['inconclusive']}")
+            print("  robots.txt only: " + ", ".join(f"{n}={'allow' if r['robots_allowed'] else 'BLOCK'}" for n, r in res["bots"].items()))
+            continue
         print(f"  {'bot':<20}{'role':<11}{'robots':<8}{'status':<8}{'words':<7}problems")
         for name, r in res["bots"].items():
             flag = "OK" if not r["problems"] else "; ".join(r["problems"])

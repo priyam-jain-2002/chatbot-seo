@@ -62,7 +62,7 @@ def test_audit_robots_verdicts_and_exit_code(audit):
 
 def test_bot_access_detects_waf_challenge_and_robots(site, tmp_path):
     out = tmp_path / "b.json"
-    rc = bot_access.main([site + "/products/gloves", "--bots", "Googlebot,Claude-SearchBot,PerplexityBot,GPTBot", "--json", str(out)])
+    rc = bot_access.main([site + "/products/gloves", "--bots", "Googlebot,Claude-SearchBot,PerplexityBot,GPTBot", "--json", str(out), "--pause", "0"])
     res = json.loads(out.read_text())[0]["bots"]
     assert res["Googlebot"]["problems"] == []
     assert any("Cloudflare 403" in p or "challenge" in p for p in res["Claude-SearchBot"]["problems"])
