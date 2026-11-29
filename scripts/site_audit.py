@@ -348,7 +348,10 @@ class Audit:
             for u in targets:
                 pg = ctx.new_page()
                 try:
-                    pg.goto(u, wait_until="networkidle", timeout=30000)
+                    # "networkidle" never fires on sites with chat widgets / analytics beacons (seen on Wix):
+                    # wait for load, then give client code a few seconds to render.
+                    pg.goto(u, wait_until="load", timeout=45000)
+                    pg.wait_for_timeout(4000)
                     rendered = pp(u, pg.content())
                 except Exception as e:  # noqa: BLE001
                     self.issue("info", "render_error", str(e)[:200], u, "G2")
@@ -383,7 +386,11 @@ class Audit:
                 self.issue("info", "psi_error", str(e)[:200], u, "G7")
                 continue
             if "error" in j:
-                self.issue("info", "psi_error", j["error"].get("message", "")[:200], u, "G7")
+                msg = j["error"].get("message", "")[:200]
+                if not key and ("quota" in msg.lower() or j["error"].get("code") == 429):
+                    self.issue("info", "psi_quota", "PageSpeed Insights shared quota exhausted - set PSI_API_KEY (free key from Google Cloud) and re-run", u, "G7")
+                    break
+                self.issue("info", "psi_error", msg, u, "G7")
                 continue
             field = (j.get("loadingExperience") or {}).get("metrics") or {}
             out = {}

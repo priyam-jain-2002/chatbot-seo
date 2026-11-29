@@ -62,9 +62,11 @@ def check_url(url: str, bots: list[str], robots: RobotsTxt, pause: float = 1.0) 
         out["inconclusive"] = (f"browser baseline got {base['status'] or base.get('error')}"
                                f"{' (' + base['challenge'] + ')' if base.get('challenge') else ''}: this network is rate-limited or "
                                "challenged, so per-bot results can't be compared. Re-run later / slower / from another network.")
+        robots_known = not (robots.status is None or robots.status in (429, 503))
         for b in bots:
-            out["bots"][b] = {"robots_allowed": robots.can_fetch(b, url), "robots_group": robots.group_for(b),
-                              "role": BOTS[b]["role"], "status": None, "problems": [] if robots.can_fetch(b, url) else ["disallowed by robots.txt"]}
+            allowed = robots.can_fetch(b, url) if robots_known else None
+            out["bots"][b] = {"robots_allowed": allowed, "robots_group": robots.group_for(b),
+                              "role": BOTS[b]["role"], "status": None, "problems": ["disallowed by robots.txt"] if allowed is False else []}
         out["token_only"] = {t: robots.can_fetch(t, url) for t in TOKEN_ONLY}
         return out
     for b in bots:
@@ -128,7 +130,10 @@ def main(argv=None) -> int:
         print(f"\n{u}\n  browser: {b['status']} {b.get('words', '-')} words, h1={b.get('h1')}, jsonld={b.get('jsonld')}, canonical={b.get('canonical')}")
         if res.get("inconclusive"):
             print(f"  !! INCONCLUSIVE: {res['inconclusive']}")
-            print("  robots.txt only: " + ", ".join(f"{n}={'allow' if r['robots_allowed'] else 'BLOCK'}" for n, r in res["bots"].items()))
+            if robots.status is None or robots.status in (429, 503):
+                print(f"  robots.txt also unavailable to this network ({robots.status}); verdicts unknown")
+            else:
+                print("  robots.txt only: " + ", ".join(f"{n}={'allow' if r['robots_allowed'] else 'BLOCK'}" for n, r in res["bots"].items()))
             continue
         print(f"  {'bot':<20}{'role':<11}{'robots':<8}{'status':<8}{'words':<7}problems")
         for name, r in res["bots"].items():

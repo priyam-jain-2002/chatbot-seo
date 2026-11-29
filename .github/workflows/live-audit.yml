@@ -11,7 +11,7 @@ on:
         default: https://www.quarksindustrials.com/
       max_pages:
         description: Max pages to crawl
-        default: '80'
+        default: '40'
       sample_urls:
         description: Extra URLs for bot/schema checks (space-separated, optional)
         default: ''
@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 40
     env:
       URL: ${{ github.event.inputs.url || 'https://www.quarksindustrials.com/' }}
-      MAX_PAGES: ${{ github.event.inputs.max_pages || '80' }}
+      MAX_PAGES: ${{ github.event.inputs.max_pages || '40' }}
       SAMPLES: ${{ github.event.inputs.sample_urls || '' }}
     steps:
       - uses: actions/checkout@v4
@@ -38,11 +38,12 @@ jobs:
       - name: Bot access (home, before crawling)
         run: |
           mkdir -p out
+          sleep 20
           python scripts/bot_access.py "$URL" --pause 2 --json out/bot_access_home.json | tee out/bot_access_home.txt || true
       - name: Site audit (raw + rendered + PSI)
         run: |
-          python scripts/site_audit.py "$URL" --max-pages "$MAX_PAGES" --delay 2 \
-            --compare-rendered --psi --out out/site_audit || true
+          python scripts/site_audit.py "$URL" --max-pages "$MAX_PAGES" --delay 8 \
+            --compare-rendered --out out/site_audit || true
           cat out/site_audit.md
           python -c "import json;r=json.load(open('out/site_audit.json'));[print(json.dumps({k:p.get(k) for k in ('url','status','title','canonical','h1','word_count','rendered_word_count','schema_types','meta_robots','hreflang','psi')})) for p in r['pages']]"
       - name: Pick sample URLs (home + first product/category/blog pages found)
