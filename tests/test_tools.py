@@ -62,7 +62,7 @@ def test_audit_robots_verdicts_and_exit_code(audit):
 
 def test_bot_access_detects_waf_challenge_and_robots(site, tmp_path):
     out = tmp_path / "b.json"
-    rc = bot_access.main([site + "/products/gloves", "--bots", "Googlebot,Claude-SearchBot,PerplexityBot,GPTBot", "--json", str(out)])
+    rc = bot_access.main([site + "/products/gloves", "--bots", "Googlebot,Claude-SearchBot,PerplexityBot,GPTBot", "--json", str(out), "--pause", "0"])
     res = json.loads(out.read_text())[0]["bots"]
     assert res["Googlebot"]["problems"] == []
     assert any("Cloudflare 403" in p or "challenge" in p for p in res["Claude-SearchBot"]["problems"])
@@ -173,3 +173,36 @@ def test_indexnow_dry_run_and_host_guard(site, tmp_path):
 def test_cli_help(script):
     r = subprocess.run([sys.executable, str(SCRIPTS / script), "--help"], capture_output=True, text=True)
     assert r.returncode == 0 and "usage" in r.stdout.lower()
+
+
+def test_orphans_not_reported_when_crawl_budget_hit(site, tmp_path):
+    # Found live: a 40-page budget on a 337-URL site flagged unreached products as orphans.
+    out = tmp_path / "small"
+    site_audit.main([site + "/", "--delay", "0", "--max-pages", "2", "--out", str(out)])
+    rep = json.loads(Path(str(out) + ".json").read_text())
+    c = codes(rep)
+    assert "orphan_page" not in c and "orphan_check_skipped" in c
+
+
+def test_schema_rules_run_inside_crawl(audit):
+    c = codes(audit, "/products/gloves")
+    assert "schema_error" in c                         # bad price/currency/availability from schema_validate rules
+    assert "jsonld_invalid" in c and "deprecated_rich_type" in c
+
+
+def test_live_quarks_product_markup_regression():
+    # Real Product JSON-LD seen on a live Wix-headless store (2026-11-29): price without currency, no image.
+    html = """<html><body><h1>CMR Quick Dry Hand Dryer CM-108</h1><p>Price ₹9,700</p>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":["Organization","OnlineStore"],"name":"Quarks","url":"https://q.example",
+      "founder":{"@type":"Person","name":"A","sameAs":"https://www.linkedin.com/in/x"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org/","@type":"Product","name":"CMR Quick Dry Hand Dryer CM-108","brand":{"@type":"Brand","name":"CMR"},
+      "offers":{"@type":"Offer","url":"https://q.example/p","price":"9700","availability":"https://schema.org/InStock"}}</script></body></html>"""
+    r = schema_validate.validate("https://q.example/p", html)
+    msgs = [f"{f['severity']}:{f['type']}:{f['message']}" for f in r["findings"]]
+    assert any("Offer" in m and "priceCurrency" in m and m.startswith("error") for m in msgs)
+    assert any("image" in m and "merchant listings" in m and m.startswith("error") for m in msgs)
+    assert not any(":Person:" in m for m in msgs)  # nested founder is not a standalone profile
+
+
+def test_report_groups_repeated_findings(audit):
+    assert "| Pages |" in audit["_md"]

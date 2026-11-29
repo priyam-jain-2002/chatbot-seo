@@ -1,0 +1,82 @@
+name: Live audit
+
+# Read-only audit of a public site from GitHub's network (polite crawl).
+# Run: Actions → Live audit → Run workflow, or push to a branch named live-audit/**
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site home URL
+        required: true
+        default: https://www.quarksindustrials.com/
+      max_pages:
+        description: Max pages to crawl
+        default: '40'
+      sample_urls:
+        description: Extra URLs for bot/schema checks (space-separated, optional)
+        default: ''
+  push:
+    branches: [ 'live-audit/**' ]
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      URL: ${{ github.event.inputs.url || 'https://www.quarksindustrials.com/' }}
+      MAX_PAGES: ${{ github.event.inputs.max_pages || '40' }}
+      SAMPLES: ${{ github.event.inputs.sample_urls || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: |
+          pip install -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Pick sample URLs from sitemap (1-2 requests)
+        run: |
+          mkdir -p out
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, "scripts")
+          from seo_lib import fetch, parse_sitemap, normalize_url
+          url = os.environ["URL"]; picks = [url]
+          f = fetch(normalize_url("/sitemap.xml", url))
+          if f.status == 200:
+              kind, entries = parse_sitemap(f.body)
+              locs = []
+              if kind == "sitemapindex":
+                  for child in entries[:6]:
+                      g = fetch(child["loc"])
+                      if g.status == 200:
+                          locs += [e["loc"] for e in parse_sitemap(g.body)[1]]
+              else:
+                  locs = [e["loc"] for e in entries]
+              for key in ("/product", "/shop", "/category", "/blog", "/post"):
+                  picks += [u for u in locs if key in u][:1]
+          picks += os.environ.get("SAMPLES", "").split()
+          picks = list(dict.fromkeys(picks))[:4]
+          open("out/samples.txt", "w").write("\n".join(picks) + "\n"); print("\n".join(picks))
+          PY
+      - name: Bot access on samples (before crawling, while not rate-limited)
+        run: python scripts/bot_access.py --urls out/samples.txt --bots search --pause 4 --json out/bot_access.json | tee out/bot_access.txt || true
+      - name: Site audit (raw + rendered + PSI)
+        run: |
+          python scripts/site_audit.py "$URL" --max-pages "$MAX_PAGES" --delay 8 \
+            --compare-rendered --out out/site_audit || true
+          cat out/site_audit.md
+          python -c "import json;r=json.load(open('out/site_audit.json'));[print(json.dumps({k:p.get(k) for k in ('url','status','word_count','rendered_word_count','schema_types','schema_errors','schema_warnings')})) for p in r['pages']]"
+      - name: Raw files
+        run: |
+          curl -sS -A "Mozilla/5.0" "${URL%/}/robots.txt" -o out/robots.txt -w "robots %{http_code}\n" || true; cat out/robots.txt
+          curl -sS -A "Mozilla/5.0" "${URL%/}/sitemap.xml" -o out/sitemap.xml -w "sitemap %{http_code}\n" || true; head -c 3000 out/sitemap.xml
+          curl -sS -A "Mozilla/5.0" "${URL%/}/llms.txt" -o out/llms.txt -w "llms %{http_code}\n" || true
+      - name: Summary
+        run: |
+          { echo '## Site audit'; head -c 60000 out/site_audit.md; echo; echo '## Bot access'; echo '```'; cat out/bot_access.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-audit
+          path: out/

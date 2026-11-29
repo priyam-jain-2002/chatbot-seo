@@ -102,6 +102,8 @@ Remember: a crawler obeys only the most specific group that names it, so **repea
 5. **robots.txt 5xx**, which makes some bots treat the site as fully disallowed.
 6. **`nosnippet`, `max-snippet:0` or `data-nosnippet`** set too broadly. In Google these restrict what AI features can show.
 
+**Auditing from cloud IPs gets rate-limited.** Live testing on a Wix site behind Cloudflare (Nov 2026) showed a GitHub Actions runner getting HTTP 429 after roughly 5–10 quick requests, including for a normal browser user agent. That says something about the *auditor's* IP reputation, not about how verified Googlebot or OAI-SearchBot IPs are treated. The tools mark such runs **INCONCLUSIVE** instead of reporting defects. Crawl slowly (`--delay 8`), run bot checks before a crawl, and confirm real bot access in logs or in Search Console / Bing URL Inspection.
+
 Test with `python scripts/bot_access.py https://www.example.com/key-page`. It fetches the page as each AI user agent and compares the status, final URL, size and whether the H1 and JSON-LD are present against a normal browser fetch. **User-agent spoofing can't prove that the real bot's IPs get through your WAF.** For that, check server or CDN logs for verified bot hits.
 
 ## 4. Verifying real bots in logs

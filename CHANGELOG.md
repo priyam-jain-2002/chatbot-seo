@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-11-29
+
+Fixes from live testing against a production Wix-headless (Astro) store behind Cloudflare.
+
+### Added
+- `.github/workflows/live-audit.yml`: read-only audit of any public site from GitHub's network (bot checks, crawl, rendered comparison, schema), with reports in the job log and as an artifact.
+
+### Fixed
+- Rate limiting: `fetch` honours `Retry-After` and backs off on 429/503. `site_audit` slows down, stops after repeated limits and marks the report **INCONCLUSIVE** instead of reporting 429s as page defects. `bot_access` marks results inconclusive when the browser baseline is limited. robots.txt 429 is treated like 5xx (Google behaviour).
+- No orphan-page false positives when the crawl stops at `--max-pages`.
+- Rendered comparison waits for `load` (not `networkidle`, which never fires with chat widgets) and skips 429 or challenge renders.
+- Schema rules now run inside the crawl (one fetch per page). Product `image` is an error when offers exist (merchant listings). No "recommended" noise on nested entities (founder, seller).
+- Report groups identical findings across pages (template-level issues). PSI shows a clear hint when the shared quota is exhausted.
+
 ## [2.1.0] - 2026-11-29
 
 ### Added

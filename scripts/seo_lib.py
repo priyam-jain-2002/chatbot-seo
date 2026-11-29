@@ -99,25 +99,54 @@ class Fetched:
 _session = requests.Session()
 
 
-def fetch(url: str, ua: str = BROWSER_UA, timeout: float = 20.0,
-          max_bytes: int = 10_000_000, allow_redirects: bool = True) -> Fetched:
-    """GET a URL, recording the redirect chain. Never raises for HTTP errors."""
-    t0 = time.monotonic()
+RETRY_STATUSES = (429, 503)
+MAX_RETRY_WAIT = 30.0
+RATE_LIMIT = {"hits": 0}  # count of 429/503 responses seen this process (tools use it to back off / mark inconclusive)
+
+
+def _retry_after(headers: dict, attempt: int) -> float:
+    v = headers.get("retry-after", "")
     try:
-        r = _session.get(url, headers={"User-Agent": ua, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                                       "Accept-Language": "en"},
-                         timeout=timeout, allow_redirects=allow_redirects, stream=True)
-        body = b""
-        for chunk in r.iter_content(65536):
-            body += chunk
-            if len(body) >= max_bytes:
-                break
-        r.close()
-        chain = [(h.status_code, h.headers.get("location", "")) for h in r.history]
-        return Fetched(url, r.url, r.status_code, {k.lower(): v for k, v in r.headers.items()},
-                       body, chain, int((time.monotonic() - t0) * 1000))
-    except requests.RequestException as e:
-        return Fetched(url, url, None, {}, b"", [], int((time.monotonic() - t0) * 1000), error=type(e).__name__ + ": " + str(e)[:200])
+        return min(float(v), MAX_RETRY_WAIT)
+    except ValueError:
+        return min(2.0 * (2 ** attempt), MAX_RETRY_WAIT)
+
+
+def fetch(url: str, ua: str = BROWSER_UA, timeout: float = 20.0,
+          max_bytes: int = 10_000_000, allow_redirects: bool = True, retries: int = 2) -> Fetched:
+    """GET a URL, recording the redirect chain. Never raises for HTTP errors.
+
+    On 429/503 it honours Retry-After (capped at 30 s) or backs off
+    exponentially, up to `retries` extra attempts. A final 429/503 is returned
+    as-is; callers should treat it as "rate limited / inconclusive", not as a
+    property of the page.
+    """
+    t0 = time.monotonic()
+    for attempt in range(retries + 1):
+        try:
+            r = _session.get(url, headers={"User-Agent": ua, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                                           "Accept-Language": "en"},
+                             timeout=timeout, allow_redirects=allow_redirects, stream=True)
+            body = b""
+            for chunk in r.iter_content(65536):
+                body += chunk
+                if len(body) >= max_bytes:
+                    break
+            r.close()
+            headers = {k.lower(): v for k, v in r.headers.items()}
+            if r.status_code in RETRY_STATUSES:
+                RATE_LIMIT["hits"] += 1
+                if attempt < retries:
+                    time.sleep(_retry_after(headers, attempt))
+                    continue
+            chain = [(h.status_code, h.headers.get("location", "")) for h in r.history]
+            return Fetched(url, r.url, r.status_code, headers, body, chain, int((time.monotonic() - t0) * 1000))
+        except requests.RequestException as e:
+            if attempt < retries:
+                time.sleep(1.0 + attempt)
+                continue
+            return Fetched(url, url, None, {}, b"", [], int((time.monotonic() - t0) * 1000), error=type(e).__name__ + ": " + str(e)[:200])
+    raise AssertionError("unreachable")
 
 
 def normalize_url(url: str, base: str | None = None) -> str | None:
@@ -220,8 +249,9 @@ class RobotsTxt:
         return re.match(regex, path) is not None
 
     def can_fetch(self, token: str, url: str) -> bool:
-        # 4xx: no restrictions. 5xx/unreachable: treat as full disallow (Google's documented behaviour).
-        if self.status is None or (self.status >= 500):
+        # 4xx (except 429): no restrictions. 429/5xx/unreachable: treat as full disallow
+        # (Google's documented behaviour: 429 is handled like a server error).
+        if self.status is None or self.status >= 500 or self.status == 429:
             return False
         if 400 <= self.status < 500:
             return True

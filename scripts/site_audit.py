@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from collections import Counter, defaultdict, deque
@@ -32,11 +33,12 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import schema_validate  # noqa: E402
 from seo_lib import (BOTS, HREFLANG_RE, RobotsTxt, fetch, iso_date_ok,  # noqa: E402
                      normalize_url, parse_page, parse_sitemap, same_site)
 
 KEY_BOTS = ["Googlebot", "bingbot", "OAI-SearchBot", "Claude-SearchBot", "PerplexityBot"]
-DEPRECATED_RICH = {"FAQPage": "FAQ rich results no longer shown in Google (since 2026-05-07); markup optional",
+DEPRECATED_RICH = {"Course": "Course Info rich result phased out (2025)", "FAQPage": "FAQ rich results no longer shown in Google (since 2026-05-07); markup optional",
                    "HowTo": "HowTo rich results retired by Google (2023); markup optional",
                    "SpecialAnnouncement": "Phased out of Google rich results (2025)",
                    "ClaimReview": "Phased out of Google rich results (2025)",
@@ -61,10 +63,17 @@ class Audit:
         self.sitemap_urls: dict[str, dict] = {}
         self.sitemap_files: list[dict] = []
         self.robots: RobotsTxt | None = None
+        self.rate_limited: list[str] = []
+        self.inconclusive: str | None = None
 
     # ------------------------------------------------------------------ utils
     def issue(self, severity: str, code: str, msg: str, url: str | None = None, gate: str | None = None):
         self.issues.append({"severity": severity, "code": code, "message": msg, "url": url, "gate": gate})
+
+    @staticmethod
+    def _looks_rate_limited(f) -> bool:
+        return f.status in (429, 503) and ("retry-after" in f.headers or "cf-ray" in f.headers
+                                           or f.headers.get("server", "").lower().startswith(("cloudflare", "pepyaka", "akamai")) or f.status == 429)
 
     def in_scope(self, url: str) -> bool:
         if self.include_subdomains:
@@ -79,7 +88,10 @@ class Audit:
         f = self.robots.fetched  # type: ignore[attr-defined]
         if f.status is None:
             self.issue("critical", "robots_unreachable", f"robots.txt unreachable ({f.error}); Google treats this like a full disallow", f.url, "G1")
-        elif f.status >= 500:
+        elif f.status in (429, 503) and self._looks_rate_limited(f):
+            self.rate_limited.append(f.url)
+            self.issue("info", "robots_rate_limited", f"robots.txt returned {f.status} to the auditor (rate limit/bot protection on this IP); verdicts are inconclusive - re-check from another network or in Search Console", f.url, "G1")
+        elif f.status >= 500 or f.status == 429:
             self.issue("critical", "robots_5xx", f"robots.txt returns {f.status}; Google pauses crawling the site", f.url, "G1")
         elif f.status >= 400:
             self.issue("low", "robots_missing", f"robots.txt returns {f.status} (treated as allow-all; add one with a Sitemap line)", f.url, "G1")
@@ -110,6 +122,10 @@ class Audit:
             f = fetch(sm, timeout=30, max_bytes=60_000_000)
             rec = {"url": sm, "status": f.status, "kind": None, "count": 0}
             self.sitemap_files.append(rec)
+            if f.status in (429, 503) and self._looks_rate_limited(f):
+                self.rate_limited.append(sm)
+                self.issue("info", "sitemap_rate_limited", f"Sitemap returned {f.status} to the auditor (rate limited) - inconclusive", sm, "G1")
+                continue
             if f.status != 200:
                 self.issue("high", "sitemap_unreachable", f"Sitemap returns {f.status or f.error}", sm, "G1")
                 continue
@@ -153,6 +169,7 @@ class Audit:
             queue.append(normalize_url(self.start))
             queue.extend(u for u in self.sitemap_urls.keys())
         seen = set()
+        self.crawl_complete = False
         while queue and len(self.pages) < self.max_pages:
             url = queue.popleft()
             if url in seen or not self.in_scope(url):
@@ -164,12 +181,25 @@ class Audit:
                     self.issue("high", "sitemap_url_blocked", "URL in sitemap is disallowed for Googlebot in robots.txt", url, "G1")
                 continue
             page = self.audit_page(url)
+            if page.get("rate_limited"):
+                streak = getattr(self, "_streak", 0) + 1
+                self._streak = streak
+                self.delay = min(max(self.delay * 2, 1.0), 15.0)
+                if streak >= 5:
+                    self.inconclusive = (f"Stopped after {streak} consecutive 429/503 responses (auditor IP rate-limited). "
+                                         f"{len(self.pages) - len(self.rate_limited)} pages audited. Re-run later, slower (--delay), "
+                                         "or from another network; real search bots on verified IPs are usually treated differently.")
+                    break
+                time.sleep(self.delay)
+                continue
+            self._streak = 0
             if not self.sitemap_only:
                 for link in page.get("internal_links", []):
                     self.inlinks[link].add(url)
                     if link not in seen:
                         queue.append(link)
             time.sleep(self.delay)
+        self.crawl_complete = not self.inconclusive and not any(u not in seen and self.in_scope(u) for u in queue)
 
     def audit_page(self, url: str) -> dict:
         f = fetch(url)
@@ -186,6 +216,10 @@ class Audit:
                 self.issue("low", "temporary_redirect", "Temporary redirect in chain - use 301/308 for permanent moves", url, "G3")
             if url in self.sitemap_urls:
                 self.issue("medium", "sitemap_url_redirects", f"Sitemap lists a redirecting URL -> {f.final_url}", url, "G1")
+        if f.status in (429, 503) and self._looks_rate_limited(f):
+            rec["rate_limited"] = True
+            self.rate_limited.append(url)
+            return rec
         if f.status >= 400:
             sev = "high" if url in self.sitemap_urls or self.inlinks.get(url) else "medium"
             self.issue(sev, f"http_{f.status}", f"Returns {f.status}", url, "G3")
@@ -230,7 +264,8 @@ class Audit:
         elif len(p.title) < 15:
             self.issue("low", "short_title", f"Very short title ({len(p.title)} chars): '{p.title}'", url, "G3")
         elif len(p.title) > 70:
-            self.issue("info", "long_title", f"Title {len(p.title)} chars - may be truncated in results", url, "G3")
+            self.issue("info", "long_title", "Title over 70 characters - may be truncated in results", url, "G3")
+            rec["title_length"] = len(p.title)
         if not p.meta_description:
             self.issue("low", "no_meta_description", "Missing meta description", url, "G3")
         if len(p.h1) == 0:
@@ -253,12 +288,20 @@ class Audit:
             self.issue("high", "thin_raw_html", f"Only {p.word_count} words in raw HTML - content may be client-rendered (invisible to most AI fetchers)", url, "G2")
         if p.images_missing_alt:
             self.issue("low", "img_no_alt", f"{p.images_missing_alt}/{p.images} images have no alt attribute", url, "G5")
-        # structured data
-        for err in p.jsonld_errors:
-            self.issue("high", "jsonld_invalid", err, url, "G5")
-        for t in p.schema_types():
-            if t in DEPRECATED_RICH:
-                self.issue("info", "deprecated_rich_type", f"{t}: {DEPRECATED_RICH[t]}", url, "G5")
+        # structured data: same rules as schema_validate.py, on the HTML we already have (no refetch)
+        sv = schema_validate.validate(f.final_url, f.text, f.headers)
+        rec["schema_errors"], rec["schema_warnings"] = sv["errors"], sv["warnings"]
+        for fd in sv["findings"]:
+            if fd["message"].startswith("Invalid JSON-LD"):
+                self.issue("high", "jsonld_invalid", fd["message"], url, "G5")
+            elif fd["type"] in DEPRECATED_RICH:
+                self.issue("info", "deprecated_rich_type", f"{fd['type']}: {DEPRECATED_RICH[fd['type']]}", url, "G5")
+            elif fd["severity"] == "error":
+                self.issue("high", "schema_error", f"{fd['type']}: {fd['message']}", url, "G5")
+            elif fd["severity"] == "warning":
+                self.issue("low", "schema_warning", f"{fd['type']}: {fd['message']}", url, "G5")
+            else:
+                self.issue("info", "schema_info", fd["message"], url, "G5")
         rec["_hreflang_final"] = final
         return rec
 
@@ -296,15 +339,18 @@ class Audit:
                 if tgt.get("status") and (tgt["status"] >= 300 or tgt.get("redirects")):
                     self.issue("high", "canonical_target_bad", f"Canonical target {c} returns {tgt['status']} / redirects", r["url"], "G3")
         # orphans: in sitemap, crawled as 200 HTML, but no internal inlinks
-        if not self.sitemap_only:
+        if not self.sitemap_only and not self.rate_limited and not getattr(self, "crawl_complete", True):
+            self.issue("info", "orphan_check_skipped", f"Crawl stopped at --max-pages {self.max_pages} before following every link; "
+                       "orphan detection needs a complete crawl (raise --max-pages)", None, "G1")
+        elif not self.sitemap_only and not self.rate_limited:
             for u in self.sitemap_urls:
                 if u in self.pages and self.pages[u].get("status") == 200 and not self.inlinks.get(u) and u != normalize_url(self.start):
                     self.issue("medium", "orphan_page", "In sitemap but not linked from any crawled page", u, "G1")
-        if not self.sitemap_urls:
+        if not self.sitemap_urls and not self.rate_limited:
             self.issue("high", "no_sitemap_urls", "No sitemap URLs found (robots.txt Sitemap: or /sitemap.xml)", self.start, "G1")
 
     # --------------------------------------------------------------- optional
-    def compare_rendered(self, limit: int = 10):
+    def compare_rendered(self, limit: int = 3):
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
@@ -318,8 +364,16 @@ class Audit:
             for u in targets:
                 pg = ctx.new_page()
                 try:
-                    pg.goto(u, wait_until="networkidle", timeout=30000)
-                    rendered = pp(u, pg.content())
+                    # "networkidle" never fires on sites with chat widgets / analytics beacons (seen on Wix):
+                    # wait for load, then give client code a few seconds to render.
+                    resp = pg.goto(u, wait_until="load", timeout=45000)
+                    pg.wait_for_timeout(4000)
+                    html = pg.content()
+                    status = resp.status if resp else None
+                    if status != 200 or re.search(r"challenge-platform|Just a moment|rate limited|captcha", html[:20000], re.I):
+                        self.issue("info", "render_inconclusive", f"Headless browser got {status} / challenge page - rendered comparison skipped", u, "G2")
+                        continue
+                    rendered = pp(u, html)
                 except Exception as e:  # noqa: BLE001
                     self.issue("info", "render_error", str(e)[:200], u, "G2")
                     continue
@@ -353,7 +407,11 @@ class Audit:
                 self.issue("info", "psi_error", str(e)[:200], u, "G7")
                 continue
             if "error" in j:
-                self.issue("info", "psi_error", j["error"].get("message", "")[:200], u, "G7")
+                msg = j["error"].get("message", "")[:200]
+                if not key and ("quota" in msg.lower() or j["error"].get("code") == 429):
+                    self.issue("info", "psi_quota", "PageSpeed Insights shared quota exhausted - set PSI_API_KEY (free key from Google Cloud) and re-run", u, "G7")
+                    break
+                self.issue("info", "psi_error", msg, u, "G7")
                 continue
             field = (j.get("loadingExperience") or {}).get("metrics") or {}
             out = {}
@@ -385,19 +443,29 @@ class Audit:
                 "robots": {"status": self.robots.status if self.robots else None,
                            "sitemaps": self.robots.sitemaps if self.robots else [],
                            "verdicts": {b: self.robots.can_fetch(b, normalize_url("/", self.start)) for b in list(BOTS) + ["Google-Extended", "Applebot-Extended"]} if self.robots else {}},
+                "inconclusive": self.inconclusive or (f"{len(self.rate_limited)} requests were rate-limited (429/503); affected checks are incomplete" if self.rate_limited else None),
+                "rate_limited_urls": self.rate_limited,
                 "summary": dict(counts), "issues": self.issues, "pages": list(self.pages.values())}
 
 
 def to_markdown(rep: dict) -> str:
     lines = [f"# Site audit: {rep['start']}", "", f"Generated {rep['generated']}. Pages crawled: {rep['pages_crawled']}. Sitemap URLs: {rep['sitemap_urls']}.", ""]
+    if rep.get("inconclusive"):
+        lines += [f"> **INCONCLUSIVE:** {rep['inconclusive']}", ""]
     s = rep["summary"]
     lines.append("**Issues:** " + ", ".join(f"{k}: {s.get(k, 0)}" for k in SEV_ORDER) + "")
     lines += ["", "## robots.txt verdicts (home page)", "", "| Bot | Allowed |", "|---|---|"]
     for b, ok in rep["robots"]["verdicts"].items():
         lines.append(f"| {b} | {'yes' if ok else '**NO**'} |")
-    lines += ["", "## Issues", "", "| Severity | Gate | Code | URL | Detail |", "|---|---|---|---|---|"]
+    # Group identical findings that repeat across pages (template-level issues) into one row.
+    groups: dict = {}
     for i in rep["issues"]:
-        lines.append(f"| {i['severity']} | {i['gate'] or ''} | {i['code']} | {i['url'] or ''} | {i['message'].replace('|', '/')} |")
+        groups.setdefault((i["severity"], i["gate"], i["code"], i["message"]), []).append(i["url"])
+    lines += ["", "## Issues", "", "Identical findings on several pages are grouped - usually one template fix.", "",
+              "| Severity | Gate | Code | Pages | Detail | Example URLs |", "|---|---|---|---|---|---|"]
+    for (sev, gate, code, msg), urls in sorted(groups.items(), key=lambda kv: (SEV_ORDER[kv[0][0]], -len(kv[1]), kv[0][2])):
+        ex = ", ".join(u for u in urls[:3] if u) + (f" (+{len(urls) - 3} more)" if len(urls) > 3 else "")
+        lines.append(f"| {sev} | {gate or ''} | {code} | {len(urls)} | {msg.replace('|', '/')} | {ex} |")
     return "\n".join(lines) + "\n"
 
 
