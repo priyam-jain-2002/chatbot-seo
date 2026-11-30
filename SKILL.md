@@ -1,9 +1,11 @@
 ---
 name: chatbot-seo
-description: Audit, plan, implement and measure full search and AI visibility for a website — technical SEO (crawling, indexing, meta tags, canonicals, robots.txt, sitemaps, rendering, Core Web Vitals), GEO/AEO for ChatGPT, Claude, Perplexity, Gemini, Copilot and Google AI Overviews (AI crawler access, answerability, entity signals), structured data, keyword research, local and international SEO, off-site footprint, Bing/IndexNow and AI-referral measurement. Use for SEO audits, AI visibility or citation problems, new site launches, migrations, headless commerce, service and portfolio sites.
+description: Run a technical SEO and AI search visibility audit for a website or local preview. Diagnose crawlability, indexing, robots.txt, sitemaps, canonicals, rendering, structured data and AI crawler access. Use for SEO audits, GEO (generative engine optimization), AEO (answer engine optimization), site launches and migrations, AI search citations, and AI referral measurement.
 ---
 
 # SEO / GEO visibility engineering
+
+[Skill guide and example prompt](https://priyamjain.me/skills/chatbot-seo/).
 
 Make a website **discoverable, retrievable, answerable, trusted, actionable and measured** in classic search and in AI assistants. AI answer engines sit on top of search indexes and crawlers, so GEO starts with technical SEO. Google states that optimizing for its generative AI features "is still SEO". Never promise rankings, citations or revenue.
 

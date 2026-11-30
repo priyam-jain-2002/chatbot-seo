@@ -1,8 +1,18 @@
-# Chatbot SEO — full search + AI visibility skill
+# Chatbot SEO for technical SEO and AI search audits
 
-An agent skill (and toolkit) for making a website **discoverable, retrievable, answerable, trusted and measurable** in Google and Bing *and* in AI assistants: ChatGPT, Claude, Perplexity, Gemini, Copilot and Google AI Overviews / AI Mode.
+Audit how a site appears in traditional search and how AI search tools can find and cite it. Use it during site launches and migrations, to diagnose indexing or AI crawler access, or to produce a prioritized fix list.
 
 It covers technical SEO (crawling, indexing, meta tags, canonicals, robots.txt, sitemaps, rendering, Core Web Vitals), GEO/AEO (AI-crawler access, answerability, entity signals), structured data, keyword research, local and international SEO, off-site footprint, Bing/IndexNow, agent readiness and AI-referral measurement. Every reference cites official documentation and is dated, and a weekly CI job checks all cited links.
+
+[Skill guide](https://priyamjain.me/skills/chatbot-seo/) · [skills.sh listing](https://www.skills.sh/priyam-jain-2002/chatbot-seo/chatbot-seo)
+
+## Install as an agent skill
+
+```bash
+npx skills add priyam-jain-2002/chatbot-seo --skill chatbot-seo
+```
+
+Try “Audit this site for indexing and AI search visibility. Show me the evidence and the three fixes to do first.” The audit scripts require Python 3.10+ and the dependencies below.
 
 ## How it works
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Described the skill in terms of technical SEO and AI search audit tasks, with an installation command and links to the portfolio guide and skills.sh listing.
+
 ## [2.2.0] - 2026-11-29
 
 One prompt does the whole job, including inside a frontend codebase.
