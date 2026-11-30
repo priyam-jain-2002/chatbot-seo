@@ -4,6 +4,12 @@
 
 The skill is the folder containing `SKILL.md` (plus `references/`, `scripts/` and `templates/`).
 
+Install it in a project with the skills CLI:
+
+```bash
+npx skills add priyam-jain-2002/chatbot-seo --skill chatbot-seo
+```
+
 - **Claude Code / Claude Agent SDK:** clone it into your skills directory, for example `~/.claude/skills/chatbot-seo/` (personal) or `.claude/skills/chatbot-seo/` (project). It's picked up automatically from the `SKILL.md` frontmatter.
 - **Claude apps:** zip the folder (or use the `.skill` asset from a GitHub Release) and upload it in the Skills settings.
 - **Other agents (Codex, Cursor, etc.):** point the agent at `SKILL.md` as an instruction file. It's plain Markdown with progressive disclosure into `references/`.
