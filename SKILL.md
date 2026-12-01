@@ -1,6 +1,6 @@
 ---
 name: chatbot-seo
-description: Run a technical SEO and AI search visibility audit for a website or local preview. Diagnose crawlability, indexing, robots.txt, sitemaps, canonicals, rendering, structured data and AI crawler access. Use for SEO audits, GEO (generative engine optimization), AEO (answer engine optimization), site launches and migrations, AI search citations, and AI referral measurement.
+description: Audit technical SEO, AI search optimization, GEO (generative engine optimization) and AEO (answer engine optimization) for a website or local preview. Diagnose crawlability, indexing, robots.txt, sitemaps, canonicals, rendering, structured data and AI crawler access. Use for site launches or migrations, ChatGPT Search and Perplexity visibility, AI citations and AI referral measurement.
 ---
 
 # SEO / GEO visibility engineering
